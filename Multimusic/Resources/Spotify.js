@@ -8,7 +8,8 @@
   const requests = new Map();
   const now = () => typeof performance === "object" ? performance.now() : Date.now();
   const text = node => (node?.textContent || "").replace(/\s+/g, " ").trim();
-  const visible = node => !!node && !node.hidden && node.getClientRects().length > 0;
+  const visible = node => !!node && !node.hidden && node.getClientRects().length > 0 &&
+    node.checkVisibility?.({ visibilityProperty: true, opacityProperty: true }) !== false;
   const requestID = () => typeof crypto === "object" && crypto.randomUUID ? crypto.randomUUID().replaceAll("-", "") :
     Array.from({ length: 32 }, () => Math.floor(Math.random() * 16).toString(16)).join("");
   const send = payload => {
@@ -19,6 +20,7 @@
       return true;
     } catch { return false; }
   };
+  const batches = window.MultimusicBatches(trackFromRow, rowID, send, requestID);
   const status = value => send({ type: "status", status: value });
   const stop = event => { event.preventDefault(); event.stopImmediatePropagation(); };
   const count = name => { if (diagnosticsEnabled) metrics[name] = (metrics[name] || 0) + 1; };
@@ -83,6 +85,11 @@
     return { artist, ...(duration === undefined ? {} : { duration }), ...(labels.length ? { isExplicit: labels[0] } : {}) };
   }
 
+  function rowID(row) {
+    const ids = new Set([...row.querySelectorAll('a[href*="/track/"]')].filter(visible).map(link => publicID(link, "track")).filter(Boolean));
+    return ids.size === 1 ? [...ids][0] : null;
+  }
+
   function trackFromRow(row) {
     count("rowsScanned");
     const links = [...row.querySelectorAll('a[href*="/track/"]')].filter(node => visible(node) && publicID(node, "track"));
@@ -92,6 +99,19 @@
     if (ids.size !== 1 || titles.length !== 1 || titles[0].length > 500 || !details) return null;
     return { id: [...ids][0], title: titles[0], ...details };
   }
+
+  let visitURL = location.href, currentView = null, priorView = null;
+  function readView(headings, rows) {
+    return { titles: headings.map(text), rows: new WeakMap(rows.map(row => [row, rowID(row)])) };
+  }
+  function observeVisit() {
+    if (visitURL === location.href) return;
+    priorView = currentView || priorView;
+    currentView = null;
+    visitURL = location.href;
+  }
+  for (const event of ["popstate", "pagehide", "multimusic-history-change"]) window.addEventListener(event, observeVisit);
+  window.navigation?.addEventListener("currententrychange", observeVisit);
 
   function renderedEntity(play) {
     const entityPlay = play.closest('[data-testid="entity-play-button"]');
@@ -112,13 +132,64 @@
       const headerText = [...header.querySelectorAll("*")].filter(node => visible(node) && !node.children.length).map(text).join(" ");
       const counts = [...headerText.matchAll(/\b([\d,]+)\s+(?:songs|tracks)\b/gi)]
         .map(match => Number(match[1].replace(/[, ]/g, ""))).filter(value => Number.isSafeInteger(value) && value > 0 && value <= 1000000);
-      return { heading: headings[0], rows: rows.slice(0, 50), capped: rows.length > 50,
+      return { heading: headings[0], scope, play, entityPlay, rows,
         declaredCount: [...new Set(counts)].length === 1 ? counts[0] : null };
     }
     return null;
   }
 
-  function capture(play) {
+  function albumContext(id, heading, track) {
+    const title = text(heading), artist = artistFrom(heading.parentElement);
+    if (!title || title.length > 500 || !artist || !track) return null;
+    return { provider: "spotify", kind: "album", collectionID: id, title, artist, selectedSourceID: track.id, selectedOrdinal: 0 };
+  }
+
+  function matchesEntity({ heading, scope, play, entityPlay, rows }, kind, id, warming = false) {
+    observeVisit();
+    const destination = `spotify:${kind}:${id}`;
+    const identities = new Set();
+    for (const link of [heading.closest("a[href]"), ...heading.querySelectorAll("a[href]")].filter(visible)) {
+      for (const type of ["album", "playlist", "track"]) {
+        const target = publicID(link, type);
+        if (target) identities.add(`spotify:${type}:${target}`);
+      }
+    }
+    const nodes = [play, entityPlay];
+    for (let node = heading; node && node !== scope.parentElement; node = node.parentElement) nodes.push(node);
+    for (const node of nodes) {
+      for (const key of ["data-uri", "data-context-uri"]) {
+        const uri = node?.getAttribute(key);
+        if (/^spotify:(album|playlist|track):[a-zA-Z0-9]{22}$/.test(uri)) identities.add(uri);
+      }
+    }
+    if (warming && !identities.has(destination)) return false;
+    const listNodes = new Set();
+    for (const row of rows || []) {
+      for (let node = row; node && node !== scope && !listNodes.has(node); node = node.parentElement) {
+        listNodes.add(node);
+        const uri = node.getAttribute("data-context-uri");
+        if (/^spotify:(album|playlist):[a-zA-Z0-9]{22}$/.test(uri)) identities.add(uri);
+      }
+    }
+    if ([...identities].some(uri => uri !== destination)) return false;
+    // Background lookups need a verified album and can wait out a partial redraw.
+    if (warming && (priorView?.titles.includes(text(heading)) ||
+        rows.some(row => priorView?.rows.has(row) && priorView.rows.get(row) === rowID(row)))) return false;
+    if (!currentView?.titles.includes(text(heading))) currentView = readView([heading], rows || []);
+    return true;
+  }
+
+  function browsedAlbum() {
+    const id = publicID(location.href, "album");
+    if (!id || !token || document.visibilityState === "hidden") return null;
+    const entities = [...document.querySelectorAll(PLAY)].filter(node => visible(node) && !node.closest(ROW))
+      .map(renderedEntity).filter(Boolean);
+    if (entities.length !== 1 || !matchesEntity(entities[0], "album", id, true)) return null;
+    const { heading, rows } = entities[0];
+    return albumContext(id, heading, trackFromRow(rows[0]));
+  }
+
+  function capture(play, commandId) {
     if (play.closest(ROW)) return null;
     const detail = play.closest('[data-testid="track-view"]');
     const id = publicID(location.href, "track");
@@ -128,6 +199,8 @@
       const header = headings[0].parentElement;
       const plays = [...header.querySelectorAll(PLAY)].filter(visible);
       if (plays.length !== 1 || plays[0] !== play) return null;
+      if (!matchesEntity({ heading: headings[0], scope: detail, play,
+        entityPlay: play.closest('[data-testid="entity-play-button"]') }, "track", id)) return { error: "trackUnverified" };
       const title = text(headings[0]);
       const details = metadata(header);
       if (!title || title.length > 500 || !details) return null;
@@ -138,23 +211,27 @@
     const collectionID = albumID || publicID(location.href, "playlist");
     const entity = renderedEntity(play);
     if (!collectionID || !entity) return null;
+    if (!matchesEntity(entity, albumID ? "album" : "playlist", collectionID)) return { error: "collectionUnverified" };
     const { rows, heading } = entity;
-    const first = trackFromRow(rows[0]);
-    if (!first) return null;
-    const context = { provider: "spotify", kind: albumID ? "album" : "playlist", collectionID,
-      selectedSourceID: first.id, selectedOrdinal: 0 };
-    if (albumID) {
-      const title = text(heading), artist = artistFrom(heading.parentElement);
-      if (!title || title.length > 500 || !artist) return null;
-      Object.assign(context, { title, artist });
-    }
-    const tracks = [first];
-    let omitted = 0;
-    for (const row of rows.slice(1)) {
-      const track = trackFromRow(row);
-      if (track) tracks.push(track); else omitted++;
-    }
-    return { tracks, omitted, context, capped: entity.capped || (rows.length === 50 && entity.declaredCount > 50),
+    const batch = batches.capture(rows, 0);
+    if (batch.indices[0] !== 0) return null;
+    const first = batch.tracks[0];
+    const context = albumID ? albumContext(albumID, heading, first) :
+      { provider: "spotify", kind: "playlist", collectionID, selectedSourceID: first.id, selectedOrdinal: 0 };
+    if (!context) return null;
+    const readRows = () => {
+      if (publicID(location.href, context.kind) !== collectionID) return null;
+      const root = entity.scope.isConnected ? entity.scope : document;
+      const entities = [...root.querySelectorAll(PLAY)].filter(node => visible(node) && !node.closest(ROW))
+        .map(renderedEntity).filter(Boolean);
+      if (entities.length !== 1) return null;
+      const current = entities[0];
+      if (!matchesEntity(current, context.kind, collectionID)) return null;
+      if (context.kind === "album" && (text(current.heading) !== context.title || artistFrom(current.heading.parentElement) !== context.artist)) return null;
+      return current.rows;
+    };
+    batches.remember(commandId, context, batch, rows, readRows, undefined, entity.declaredCount);
+    return { tracks: batch.tracks, omitted: batch.omitted, context, capped: rows.length > 50 || (rows.length === 50 && entity.declaredCount > 50),
       ...(entity.declaredCount ? { declaredCount: entity.declaredCount } : {}) };
   }
 
@@ -204,11 +281,12 @@
     const play = target?.closest(PLAY);
     if (!play || !visible(play)) { navigateSong(event, target); return; }
     stop(event);
-    const selection = capture(play);
-    if (!selection) { status("unreadable"); return; }
     if (requests.size >= 32) { status("controlTimedOut"); return; }
     const commandId = requestID();
-    const request = { payload: { type: "selection", commandId, ...selection }, started: now(), sent: now(), attempts: 1 };
+    const selection = capture(play, commandId);
+    if (!selection || selection.error) { status(selection?.error || "unreadable"); return; }
+    if (selection.context.kind === "watch") batches.clear();
+    const request = { payload: { type: "selection", pageURL: location.href, pageVisit: batches.select(commandId), commandId, ...selection }, started: now(), sent: now(), attempts: 1 };
     requests.set(commandId, request);
     send(request.payload);
     if (requestTimer === null) requestTimer = setInterval(measure(retryRequests), 500);
@@ -250,6 +328,8 @@
         if (!send({ type: "snapshotAck", deliveryId: snapshot.deliveryId })) return { accepted: false };
         lastDelivery = snapshot.deliveryId;
       }
+      observeVisit();
+      batches.offer(snapshot);
       return { accepted: true, deliveryId: snapshot.deliveryId ?? null };
     } finally {
       if (diagnosticsEnabled) metrics.progressRowsScanned = (metrics.progressRowsScanned || 0) +
@@ -257,6 +337,7 @@
     }
   }
   function retire() {
+    batches.clear();
     setDiagnostics(false);
     token = null; revision = -1; lastDelivery = null; touch = null; requests.clear();
     if (requestTimer !== null) clearInterval(requestTimer);
@@ -264,9 +345,15 @@
   }
 
   window.Multimusic = Object.freeze({
+    confirmSelection: batches.confirmSelection,
+    browsedAlbum,
     activate: measure((value, snapshot) => {
       if (typeof value !== "string" || !value.length || value.length > 100) return false;
-      if (token !== value) { retire(); sequence = 0; }
+      if (token !== value) {
+        retire(); sequence = 0;
+        if (visitURL === location.href && !currentView) currentView = readView(
+          [...document.querySelectorAll("h1")].filter(visible), [...document.querySelectorAll(ROW)].filter(visible));
+      }
       token = value;
       if (!applySnapshot(snapshot).accepted) { token = null; return false; }
       status("ready");

@@ -36,7 +36,7 @@ Start with [Installation](docs/INSTALL.md). It covers building from source and s
 
 ## Known limits
 
-Captured batches contain at most 50 songs that the website has made available. This is not a promise to copy an entire playlist or endless radio queue. Website changes can require an adapter update.
+Each batch covers up to 50 rendered rows. Keep the app in the foreground with the original playlist, album, or YouTube Up next queue open to continue beyond that batch. Near the end, the app starts matching the next eight rows or loading the verified album edition. With a private keychain, tap Continue after the batch finishes, or Next on its last song. Automatic continuation requires a shared playback group. Playback can pause between batches while Music prepares the next recording. Search and home selections play one song. A reloaded page or a missing or moved boundary can require a new selection.
 
 The signed-out YouTube Music album view tested here had no Next button. Use Next in iOS Now Playing in that case.
 

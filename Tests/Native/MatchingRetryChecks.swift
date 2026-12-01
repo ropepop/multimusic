@@ -10,10 +10,13 @@ final class MatchingRetryFixture {
     var player = Player()
     var journal: PlaybackJournal
     var selection: Task<Void, Never>?
+    var warming: Task<Void, Never>?
+    var heldContinuation: Int?, completedInForeground: Date?
     var automaticResume: Task<Void, Never>?
     var resumeAttempt = 0
     var generation = UUID()
     var resolutionFailure: (revision: UUID, kind: RetryClass)?
+    var catalogWaitUntil: ContinuousClock.Instant?
     var requestRetry: (attempt: Int, limit: Int)?
     var problem: String?
     var preparing = false

@@ -10,8 +10,13 @@ struct MusicWebsiteWebView: UIViewRepresentable {
 
     var snapshot: PlaybackSnapshot
     var diagnosticsEnabled = false
+    var clearRequests = 0
     var navigationRequest: NavigationRequest?
-    var onSelection: ([SourceTrack], SourceContext?, String) async -> PlaybackOutcome
+    var browsingVisible: Bool
+    var onAlbumVisit: (UUID, @escaping @MainActor () async -> SourceContext?) -> Void
+    var onLeaveAlbum: (UUID) -> Void
+    var onSelection: ([SourceTrack], SourceContext?, String, SelectionAdmission) async -> PlaybackOutcome
+    var onContinuation: (String, String, [SourceTrack], SourceContext, String, @escaping @MainActor () -> Bool) -> Void
     var onCommand: (PlaybackCommand, String) async -> PlaybackOutcome
     var onStatus: (String) -> Void
 
@@ -28,7 +33,9 @@ struct MusicWebsiteWebView: UIViewRepresentable {
         let controller = configuration.userContentController
         controller.add(coordinator, contentWorld: Coordinator.world, name: "multimusic")
         guard let url = Bundle.main.url(forResource: AppConfiguration.current.adapterResource, withExtension: "js"),
-              let script = try? String(contentsOf: url, encoding: .utf8) else {
+              let script = try? String(contentsOf: url, encoding: .utf8),
+              let batchesURL = Bundle.main.url(forResource: "Continuation", withExtension: "js"),
+              let batches = try? String(contentsOf: batchesURL, encoding: .utf8) else {
             let view = WKWebView(frame: .zero, configuration: configuration)
             DispatchQueue.main.async { onStatus("The \(AppConfiguration.current.websiteName) connection is missing from this build.") }
             return view
@@ -38,11 +45,18 @@ struct MusicWebsiteWebView: UIViewRepresentable {
             controller.addUserScript(WKUserScript(source: probe, injectionTime: .atDocumentStart,
                                                  forMainFrameOnly: true, in: Coordinator.world))
         }
-        controller.addUserScript(WKUserScript(source: script, injectionTime: .atDocumentStart,
+        if AppConfiguration.current.provider == .youtubeMusic,
+           let radioURL = Bundle.main.url(forResource: "YouTubeRadio", withExtension: "js"),
+           let radio = try? String(contentsOf: radioURL, encoding: .utf8) {
+            controller.addUserScript(WKUserScript(source: radio, injectionTime: .atDocumentStart,
+                                                 forMainFrameOnly: true, in: .page))
+        }
+        Coordinator.observeHistory(in: controller)
+        controller.addUserScript(WKUserScript(source: batches + "\n" + script, injectionTime: .atDocumentStart,
                                              forMainFrameOnly: true, in: Coordinator.world))
         let view = WKWebView(frame: .zero, configuration: configuration)
         view.customUserAgent = AppConfiguration.current.customUserAgent
-        coordinator.webView = view
+        coordinator.attach(view)
         view.navigationDelegate = coordinator
         view.uiDelegate = coordinator
         view.allowsBackForwardNavigationGestures = true
@@ -73,13 +87,38 @@ struct MusicWebsiteWebView: UIViewRepresentable {
     @MainActor
     final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
         static let world = WKContentWorld.world(name: "Multimusic")
+        // Older WebKit lacks currententrychange. The page-world signal only retires taps.
+        static func observeHistory(in controller: WKUserContentController) {
+            let script = """
+            (() => {
+              if (window.navigation || !["open.spotify.com", "music.youtube.com"].includes(location.hostname)) return;
+              for (const name of ["pushState", "replaceState"]) {
+                const original = history[name];
+                history[name] = function (...args) {
+                  const before = location.href;
+                  const result = original.apply(this, args);
+                  if (before !== location.href) window.dispatchEvent(new Event("multimusic-history-change"));
+                  return result;
+                };
+              }
+            })()
+            """
+            controller.addUserScript(WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .page))
+        }
         var parent: MusicWebsiteWebView
         weak var webView: WKWebView?
-        var active = false
-        private var token = UUID().uuidString
+        private var urlObservation: NSKeyValueObservation?
+        private var visit = UUID() { willSet { parent.onLeaveAlbum(visit) } }
+        private var deliveredVisit: UUID?
+        private var continuationSource: (batch: String, isCurrent: @MainActor () -> Bool)?
+        var active = false { willSet { if !newValue { parent.onLeaveAlbum(visit) } } }
+        private var token = UUID().uuidString { willSet { parent.onLeaveAlbum(visit) } }
         private var lastSequence = 0
         private var lastSnapshot: PlaybackSnapshot?
         private var lastDiagnosticsEnabled = false
+        private var deliveredClearRequests = 0
+        private var latestSelection: String?
+        private var recentSelections: [String] = []
         private var explicitlyLoadingMusicURL: URL?
         private var diagnosticDelivery = 0
         private var diagnosticNavigation = 0
@@ -102,6 +141,54 @@ struct MusicWebsiteWebView: UIViewRepresentable {
         private var sampleNextDelivery = true
 
         init(_ parent: MusicWebsiteWebView) { self.parent = parent }
+
+        func attach(_ view: WKWebView) {
+            webView = view
+            // WebKit changes URL without a navigation delegate call for same-document history entries.
+            urlObservation = view.observe(\.url, options: [.old, .new]) { [weak self] _, change in
+                guard change.oldValue != change.newValue else { return }
+                MainActor.assumeIsolated {
+                    self?.visit = UUID()
+                    self?.continuationSource = nil
+                    self?.updateSnapshot()
+                }
+            }
+        }
+
+        func sourcePage(at href: String, from visitID: String) -> (@MainActor () -> Bool)? {
+            guard active, visitID == visit.uuidString, href.utf8.count <= 8192,
+                  let pageURL = URL(string: href), pageURL == webView?.url else { return nil }
+            let sourceVisit = visit, sourceToken = token
+            return { [weak self] in
+                guard let self else { return false }
+                return active && visit == sourceVisit && token == sourceToken && webView?.url == pageURL
+            }
+        }
+
+        func selectionPage(commandID: String, href: String) async -> (@MainActor () -> Bool)? {
+            let document = token
+            while token == document, let webView {
+                let visitID = visit.uuidString
+                guard let current = sourcePage(at: href, from: visitID) else { return nil }
+                let confirmed = await withCheckedContinuation { reply in
+                    webView.callAsyncJavaScript("return window.Multimusic?.confirmSelection(commandID, href, visit)",
+                        arguments: ["commandID": commandID, "href": href, "visit": visitID], in: nil, in: Self.world) { result in
+                        reply.resume(returning: (try? result.get()) as? Bool == true)
+                    }
+                }
+                guard confirmed else { return nil }
+                if current() { return current }
+                // KVO can deliver the return visit during this round trip. Ask the document about the same tap again.
+            }
+            return nil
+        }
+
+        func continuationPage(batch: String, next: String, href: String, visitID: String) -> (@MainActor () -> Bool)? {
+            guard let source = continuationSource, source.batch == batch, source.isCurrent(),
+                  sourcePage(at: href, from: visitID) != nil else { return nil }
+            continuationSource = (next, source.isCurrent)
+            return source.isCurrent
+        }
 
         func navigateIfRequested() {
             guard AppConfiguration.current.provider == .spotify, let request = parent.navigationRequest,
@@ -130,8 +217,16 @@ struct MusicWebsiteWebView: UIViewRepresentable {
             guard let data = try? JSONEncoder().encode(snapshot),
                   var object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return [:] }
             object["diagnosticsEnabled"] = parent.diagnosticsEnabled
+            object["clearRequests"] = parent.clearRequests
             object["sourceProvider"] = AppConfiguration.current.provider.rawValue
             object["playbackEnabled"] = AppConfiguration.current.playbackEnabled
+            object["pageVisit"] = visit.uuidString
+            object["pageURL"] = webView?.url?.absoluteString
+            if let batch = snapshot.continuationBatch,
+               continuationSource?.batch != batch || continuationSource?.isCurrent() != true {
+                object.removeValue(forKey: "continueAfter")
+                object.removeValue(forKey: "continuationBatch")
+            }
             if let sourceID = snapshot.sourceID, !AppConfiguration.current.provider.acceptsTrackID(sourceID) {
                 object.removeValue(forKey: "sourceID")
                 object["title"] = ""
@@ -166,7 +261,31 @@ struct MusicWebsiteWebView: UIViewRepresentable {
             return ["navigation": String(id), "documentId": document]
         }
 
+        private func updateAlbumVisit() {
+            guard active, parent.browsingVisible, let url = webView?.url, url.host == AppConfiguration.current.musicHost,
+                  let current = sourcePage(at: url.absoluteString, from: visit.uuidString) else {
+                parent.onLeaveAlbum(visit)
+                return
+            }
+            let albumRoute = AppConfiguration.current.provider == .spotify ? url.pathComponents.dropLast().last == "album" :
+                url.path.hasPrefix("/browse/MPRE") || (url.path == "/playlist" &&
+                    URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "list" })?.value?.hasPrefix("OLAK") == true)
+            guard albumRoute else { return }
+            parent.onAlbumVisit(visit) { [weak self] in
+                guard let self, current(), parent.browsingVisible, let webView else { return nil }
+                let json: String? = await withCheckedContinuation { reply in
+                    webView.callAsyncJavaScript("return JSON.stringify(window.Multimusic?.browsedAlbum() ?? null)",
+                        arguments: [:], in: nil, in: Self.world) { reply.resume(returning: (try? $0.get()) as? String) }
+                }
+                guard current(), parent.browsingVisible, let json, json.utf8.count <= 8192,
+                      let album = try? JSONDecoder().decode(SourceContext.self, from: Data(json.utf8)),
+                      album.provider == AppConfiguration.current.provider, album.kind == .album else { return nil }
+                return album
+            }
+        }
+
         func updateSnapshot() {
+            updateAlbumVisit()
             offer(parent.snapshot)
             sendLatestSnapshot()
         }
@@ -177,12 +296,15 @@ struct MusicWebsiteWebView: UIViewRepresentable {
 
         private func sendLatestSnapshot(attempt: Int = 0) {
             guard active, !sendingSnapshot, let webView, let snapshot = desiredSnapshot,
-                  snapshot != lastSnapshot || parent.diagnosticsEnabled != lastDiagnosticsEnabled else { return }
+                  snapshot != lastSnapshot || parent.diagnosticsEnabled != lastDiagnosticsEnabled || deliveredVisit != visit ||
+                  parent.clearRequests != deliveredClearRequests else { return }
             sendingSnapshot = true
             diagnosticDelivery += 1
             let delivery = diagnosticDelivery
+            let sentVisit = visit
             let documentToken = token
             let logging = parent.diagnosticsEnabled
+            let clears = parent.clearRequests
             let started = ProcessInfo.processInfo.systemUptime
             let sampled = sampleNextDelivery || logging != lastDiagnosticsEnabled || started - lastSampledDelivery >= 5
             if sampled {
@@ -200,7 +322,9 @@ struct MusicWebsiteWebView: UIViewRepresentable {
                               "elapsedMs": String(Int((ProcessInfo.processInfo.systemUptime - started) * 1000))]
                 if case .success(let response as [String: Any]) = result, response["accepted"] as? Bool == true {
                     self.lastSnapshot = snapshot
+                    self.deliveredVisit = sentVisit
                     self.lastDiagnosticsEnabled = logging
+                    self.deliveredClearRequests = clears
                     self.recoveryAttempted = false
                     if sampled || ProcessInfo.processInfo.systemUptime - started > 0.1 {
                         self.record("web.snapshot.completed", fields)
@@ -240,8 +364,10 @@ struct MusicWebsiteWebView: UIViewRepresentable {
             active = true
             offer(parent.snapshot)
             let snapshot = desiredSnapshot ?? parent.snapshot
+            let activationVisit = visit
             let documentToken = token
             let logging = parent.diagnosticsEnabled
+            let clears = parent.clearRequests
             webView.callAsyncJavaScript("return window.Multimusic?.activate(token, snapshot) === true",
                                         arguments: ["token": documentToken, "snapshot": snapshotObject(snapshot)], in: nil, in: Self.world) { [weak self] result in
                 guard let self, self.token == documentToken else { return }
@@ -254,7 +380,10 @@ struct MusicWebsiteWebView: UIViewRepresentable {
                     return
                 }
                 self.lastSnapshot = snapshot
+                self.deliveredVisit = activationVisit
+                self.updateAlbumVisit()
                 self.lastDiagnosticsEnabled = logging
+                self.deliveredClearRequests = clears
                 self.sendLatestSnapshot()
             }
         }
@@ -365,6 +494,19 @@ struct MusicWebsiteWebView: UIViewRepresentable {
             webView.callAsyncJavaScript("return window.Multimusic?.receiveAck(ack) === true", arguments: ["ack": object], in: nil, in: Self.world)
         }
 
+        /// Music checks this when the selection would replace its queue, after the page confirms it.
+        /// Only a command the page has not sent before becomes the latest selection; a retry keeps its original place.
+        func admission(for commandID: String, clearsAtTap: Int?) -> SelectionAdmission {
+            if !recentSelections.contains(commandID) {
+                recentSelections.append(commandID)
+                if recentSelections.count > 128 { recentSelections.removeFirst(recentSelections.count - 128) }
+                latestSelection = commandID
+            }
+            return SelectionAdmission(clearsAtTap: clearsAtTap) { [weak self] in
+                self.map { $0.latestSelection == commandID } ?? true
+            }
+        }
+
         private func perform(_ commandID: String, operation: @escaping @MainActor () async -> PlaybackOutcome) {
             let documentToken = token
             let now = ProcessInfo.processInfo.systemUptime
@@ -461,6 +603,32 @@ struct MusicWebsiteWebView: UIViewRepresentable {
             return nil
         }
 
+        private func parseBatch(_ body: [String: Any]) -> (tracks: [SourceTrack], context: SourceContext?, omitted: Int, declaredCount: Int?, capped: Bool)? {
+            guard let rows = body["tracks"] as? [[String: Any]], !rows.isEmpty, rows.count <= 50,
+                  let omitted = body["omitted"] as? Int, (0...50).contains(omitted),
+                  let data = try? JSONSerialization.data(withJSONObject: rows),
+                  let tracks = try? JSONDecoder().decode([SourceTrack].self, from: data),
+                  tracks.allSatisfy({ track in
+                      AppConfiguration.current.provider.acceptsTrackID(track.id) &&
+                      !track.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && track.title.count <= 500 &&
+                      !track.artist.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && track.artist.count <= 500 &&
+                      (track.duration == nil || (track.duration!.isFinite && track.duration! > 0 && track.duration! <= 86_400))
+                  }) else { return nil }
+            let declaredCount = body["declaredCount"] as? Int
+            guard body["declaredCount"] == nil || declaredCount.map({ (tracks.count...1_000_000).contains($0) }) == true,
+                  body["capped"] == nil || body["capped"] is Bool else { return nil }
+            let capped = body["capped"] as? Bool ?? false
+            var context: SourceContext?
+            if let object = body["context"] {
+                guard let data = try? JSONSerialization.data(withJSONObject: object),
+                      let decoded = try? JSONDecoder().decode(SourceContext.self, from: data),
+                      decoded.provider == AppConfiguration.current.provider,
+                      decoded.selectedSourceID == tracks.first?.id else { return nil }
+                context = decoded
+            }
+            return (tracks, context, omitted, declaredCount, capped)
+        }
+
         func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
             let origin = message.frameInfo.securityOrigin
             guard active, message.webView === webView, message.frameInfo.isMainFrame,
@@ -498,32 +666,20 @@ struct MusicWebsiteWebView: UIViewRepresentable {
                       (event == "web.aggregate" && WebsiteDiagnosticFields.acceptsAggregate(fields)) ||
                         (event == "web.queueProbe" && WebsiteDiagnosticFields.acceptsQueueProbe(fields)) else { return }
                 record(event, fields)
+            case "continuation":
+                guard AppConfiguration.current.playbackEnabled,
+                      let after = body["afterSourceID"] as? String, AppConfiguration.current.provider.acceptsTrackID(after),
+                      let batch = body["continuationBatch"] as? String, let next = body["commandId"] as? String,
+                      [batch, next].allSatisfy({ $0.range(of: #"^[a-f0-9]{32}\z"#, options: .regularExpression) != nil }),
+                      batch != next, let parsed = parseBatch(body), let context = parsed.context else { return }
+                guard let href = body["pageURL"] as? String, let visitID = body["pageVisit"] as? String,
+                      let sourceIsCurrent = continuationPage(batch: batch, next: next, href: href, visitID: visitID) else { return }
+                parent.onContinuation(after, batch, parsed.tracks, context, next, sourceIsCurrent)
             case "selection":
                 blockedLinkStatus = nil
                 guard let commandID = body["commandId"] as? String,
                       commandID.range(of: "^[a-f0-9]{32}$", options: .regularExpression) != nil,
-                      let rows = body["tracks"] as? [[String: Any]], !rows.isEmpty, rows.count <= 50,
-                      let omitted = body["omitted"] as? Int, (0...50).contains(omitted),
-                      let data = try? JSONSerialization.data(withJSONObject: rows),
-                      let tracks = try? JSONDecoder().decode([SourceTrack].self, from: data),
-                      tracks.allSatisfy({ track in
-                          AppConfiguration.current.provider.acceptsTrackID(track.id) &&
-                          !track.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && track.title.count <= 500 &&
-                          !track.artist.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && track.artist.count <= 500 &&
-                          (track.duration == nil || (track.duration!.isFinite && track.duration! > 0 && track.duration! <= 86_400))
-                      }) else { return }
-                let declaredCount = body["declaredCount"] as? Int
-                guard body["declaredCount"] == nil || declaredCount.map({ (tracks.count...1_000_000).contains($0) }) == true,
-                      body["capped"] == nil || body["capped"] is Bool else { return }
-                let capped = body["capped"] as? Bool ?? false
-                var context: SourceContext?
-                if let object = body["context"] {
-                    guard let data = try? JSONSerialization.data(withJSONObject: object),
-                          let decoded = try? JSONDecoder().decode(SourceContext.self, from: data),
-                          decoded.provider == AppConfiguration.current.provider,
-                          decoded.selectedSourceID == tracks.first?.id else { return }
-                    context = decoded
-                }
+                      let (tracks, context, omitted, declaredCount, capped) = parseBatch(body) else { return }
                 record("web.bridge.receive", ["sequence": String(sequence), "type": type, "commandId": commandID])
                 var limits: [String] = []
                 if capped { limits.append("50-row limit") }
@@ -532,7 +688,17 @@ struct MusicWebsiteWebView: UIViewRepresentable {
                 let details = limits.isEmpty ? "" : " (" + limits.joined(separator: "; ") + ")"
                 parent.onStatus("Captured \(tracks.count)\(total)\(details)")
                 let handler = parent.onSelection
-                perform(commandID) { await handler(tracks, context, commandID) }
+                let href = body["pageURL"] as? String
+                let documentToken = token
+                let admission = admission(for: commandID, clearsAtTap: body["clearRequestsAtTap"] as? Int)
+                perform(commandID) {
+                    guard self.token == documentToken, let href,
+                          let page = await self.selectionPage(commandID: commandID, href: href) else {
+                        return PlaybackOutcome(status: .rejected, reason: .cancelled, snapshot: self.parent.snapshot)
+                    }
+                    self.continuationSource = (commandID, page)
+                    return await handler(tracks, context, commandID, admission)
+                }
             case "command":
                 blockedLinkStatus = nil
                 guard let commandID = body["commandId"] as? String,
@@ -561,6 +727,8 @@ struct MusicWebsiteWebView: UIViewRepresentable {
                     "ready": AppConfiguration.current.playbackEnabled ? "\(AppConfiguration.current.websiteName) is connected. Choose a song; playback comes from Apple Music." : "\(AppConfiguration.current.websiteName) is connected for browsing.",
                     "choose": "Choose a song again to connect the website controls to Apple Music.",
                     "noMatch": "No reliable match was found. Your previous music is still available.",
+                    "collectionUnverified": "Wait for Spotify to show this collection, then tap Play. If needed, reload the page or open a song.",
+                    "trackUnverified": "Wait for Spotify to show this song, or reload its page and tap Play.",
                     "unreadable": "This song could not be identified from the page. Open its song page or choose another recording.",
                     "unsupported": "This website control is unavailable with Apple Music playback.",
                     "empty": "No readable songs are rendered here yet. Open the album or playlist, then try Play.",

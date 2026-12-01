@@ -16,25 +16,57 @@ struct SharedPlaybackOwnershipChecks {
     private static func checks() throws {
         let originalID = "org.multimusic.app"
         let companionID = "org.multimusic.app.Spotify"
-        if CommandLine.arguments.count == 4, ["--contend", "--orphan"].contains(CommandLine.arguments[1]) {
+        let writerModes = ["--contend", "--orphan", "--hold-pre-append", "--hold-append-call", "--hold-prepare-call"]
+        if CommandLine.arguments.count == 4, writerModes.contains(CommandLine.arguments[1]) {
             let guardStore = SharedPlaybackOwnership(ownerBundleID: originalID, accessGroup: nil,
                                                      service: CommandLine.arguments[2])
             do {
+                let mode = CommandLine.arguments[1]
+                let isAppend = mode == "--hold-pre-append" || mode == "--hold-append-call"
+                let inCall = mode == "--hold-append-call" || mode == "--hold-prepare-call"
+                let current = isAppend ? try guardStore.snapshot() : nil
+                precondition(!isAppend || current != nil)
                 let lease = try guardStore.begin(operationID: UUID(uuidString: CommandLine.arguments[3])!,
-                                                  revision: UUID(), mode: .replacement)
-                if CommandLine.arguments[1] == "--orphan" {
+                    revision: current?.queueRevision ?? UUID(), mode: current == nil ? .replacement : .ownedMutation,
+                    expectedFence: current?.fence)
+                if mode == "--orphan" {
                     try guardStore.markNativeRequest(lease)
                     FileHandle.standardOutput.write(Data("retained\n".utf8))
                     return
                 }
+                if inCall { try guardStore.markNativeRequest(lease, callbackOutstanding: mode == "--hold-prepare-call") }
                 FileHandle.standardOutput.write(Data("acquired\n".utf8))
                 _ = readLine()
-                try guardStore.cancelBeforeMutation(lease)
+                if inCall {
+                    do { _ = try guardStore.finish(lease, state: .active) }
+                    catch SharedPlaybackOwnership.Failure.staleLease {
+                        FileHandle.standardOutput.write(Data("lost writer lease\n".utf8))
+                    }
+                } else { try guardStore.cancelBeforeMutation(lease) }
             } catch SharedPlaybackOwnership.Failure.busy {
                 FileHandle.standardOutput.write(Data("blocked\n".utf8))
             }
             return
         }
+        #if os(macOS)
+        try checkInCallTakeover(ownerID: originalID, contenderID: companionID)
+        try checkPreAppendRelaunch(ownerID: originalID)
+        #endif
+        let privateService = "org.multimusic.app.checks.private." + UUID().uuidString
+        defer { removeFixture(privateService); removeFixture(privateService + ".Spotify") }
+        let privateApp = SharedPlaybackOwnership(ownerBundleID: originalID, privateKeychain: true, service: privateService)
+        let privateCompanion = SharedPlaybackOwnership(ownerBundleID: companionID, privateKeychain: true, service: privateService + ".Spotify")
+        let previous = try privateApp.begin(operationID: UUID(), revision: UUID(), mode: .replacement)
+        _ = try privateApp.finish(previous, state: .completed)
+        let other = try privateCompanion.begin(operationID: UUID(), revision: UUID(), mode: .replacement)
+        expect(.foreignOwner) {
+            _ = try privateApp.begin(operationID: UUID(), revision: UUID(),
+                mode: .continuation(revision: previous.queueRevision, fence: previous.fence))
+        }
+        try privateCompanion.cancelBeforeMutation(other)
+        let explicit = try privateApp.begin(operationID: UUID(), revision: UUID(),
+            mode: .continuation(revision: previous.queueRevision, fence: previous.fence, userInitiated: true))
+        try privateApp.cancelBeforeMutation(explicit)
         try recoveryChecks()
         try recipientIdentityChecks()
         let service = "org.multimusic.app.checks.\(UUID().uuidString)"
@@ -50,6 +82,15 @@ struct SharedPlaybackOwnershipChecks {
             _ = try companion.begin(operationID: UUID(), revision: firstRevision, mode: .ownedMutation, expectedFence: adopted.fence)
         }
         try check(!original.hasOutstandingRequest())
+        let nextBatch = SharedPlaybackOwnership.Mode.continuation(revision: firstRevision, fence: adopted.fence)
+        expect(.foreignOwner) { _ = try companion.begin(operationID: UUID(), revision: UUID(), mode: nextBatch) }
+        expect(.foreignOwner) {
+            _ = try original.begin(operationID: UUID(), revision: UUID(), mode: .continuation(revision: firstRevision, fence: UUID()))
+        }
+        let chain = try original.begin(operationID: UUID(), revision: UUID(), mode: nextBatch)
+        assert(chain.previousRecord == adopted && chain.fence != adopted.fence)
+        try original.cancelBeforeMutation(chain)
+        try check(original.snapshot() == adopted)
         // Explicit replacement can claim a settled foreign queue, but looking it up cannot.
         try check(companion.snapshot() == adopted)
         let replacement = try companion.begin(operationID: UUID(), revision: UUID(), mode: .replacement)
@@ -164,6 +205,109 @@ struct SharedPlaybackOwnershipChecks {
         #endif
     }
 
+    #if os(macOS)
+    @MainActor
+    private static func checkInCallTakeover(ownerID: String, contenderID: String) throws {
+        var failures = 0
+        for (mode, terminated) in [("--hold-append-call", false), ("--hold-prepare-call", false),
+                                   ("--hold-append-call", true), ("--hold-prepare-call", true)] {
+            let service = "org.multimusic.app.checks.\(UUID().uuidString)"
+            defer { removeFixture(service) }
+            let original = SharedPlaybackOwnership(ownerBundleID: ownerID, accessGroup: nil, service: service)
+            _ = try original.bootstrap(revision: UUID(), terminal: .active)
+            let writer = Process(), input = Pipe(), output = Pipe()
+            writer.executableURL = URL(fileURLWithPath: CommandLine.arguments[0]).standardizedFileURL
+            writer.arguments = [mode, service, UUID().uuidString]
+            writer.standardInput = input
+            writer.standardOutput = output
+            try writer.run()
+            defer {
+                if writer.isRunning { writer.terminate(); writer.waitUntilExit() }
+            }
+            let acquired = Data("acquired\n".utf8)
+            guard try output.fileHandleForReading.read(upToCount: acquired.count) == acquired else {
+                throw CocoaError(.fileReadUnknown)
+            }
+            if terminated {
+                writer.terminate()
+                writer.waitUntilExit()
+                precondition(writer.terminationReason == .uncaughtSignal)
+            }
+            let contender = SharedPlaybackOwnership(ownerBundleID: contenderID, accessGroup: nil, service: service)
+            let scenario = "\(mode) with \(terminated ? "terminated" : "live") writer"
+            var blocked = false
+            do {
+                let replacement = try contender.begin(operationID: UUID(), revision: UUID(), mode: .replacement, userTakeover: true)
+                _ = try contender.finish(replacement, state: .active)
+                failures += 1
+                print("FAIL: \(scenario): companion took ownership before the native outcome was known")
+            } catch SharedPlaybackOwnership.Failure.busy {
+                blocked = true
+                print("PASS: \(scenario): companion was blocked")
+            }
+            let id = try contender.snapshot()!.operationID
+            if terminated {
+                try check(contender.interruptedRequest() == id)
+                expect(.staleLease) {
+                    _ = try contender.begin(operationID: UUID(), revision: UUID(), mode: .reset(UUID()), userTakeover: true)
+                }
+                let reset = try contender.begin(operationID: UUID(), revision: UUID(), mode: .reset(id), userTakeover: true)
+                try contender.markNativeRequest(reset)
+                try contender.finish(reset, state: .cleared)
+                try check(contender.snapshot()?.state == .cleared && !contender.hasOutstandingRequest())
+                expect(.staleLease) {
+                    _ = try contender.begin(operationID: UUID(), revision: UUID(), mode: .reset(id), userTakeover: true)
+                }
+            } else {
+                try check(contender.interruptedRequest() == nil)
+                expect(.busy) {
+                    _ = try contender.begin(operationID: UUID(), revision: UUID(), mode: .reset(id), userTakeover: true)
+                }
+                try input.fileHandleForWriting.write(contentsOf: Data("settle\n".utf8))
+                writer.waitUntilExit()
+                precondition(writer.terminationStatus == 0)
+                let receipt = try output.fileHandleForReading.readToEnd() ?? Data()
+                if !receipt.isEmpty {
+                    if blocked { failures += 1 }
+                    print("FAIL: \(scenario): \(String(decoding: receipt, as: UTF8.self).trimmingCharacters(in: .newlines))")
+                }
+            }
+        }
+        if failures > 0 { throw SharedPlaybackOwnership.Failure.nativeRequestUnsettled }
+    }
+
+    @MainActor
+    private static func checkPreAppendRelaunch(ownerID: String) throws {
+        let service = "org.multimusic.app.checks.\(UUID().uuidString)"
+        defer { removeFixture(service) }
+        let original = SharedPlaybackOwnership(ownerBundleID: ownerID, accessGroup: nil, service: service)
+        let saved = try original.bootstrap(revision: UUID(), terminal: .active)
+        let writer = Process(), input = Pipe(), output = Pipe()
+        writer.executableURL = URL(fileURLWithPath: CommandLine.arguments[0]).standardizedFileURL
+        writer.arguments = ["--hold-pre-append", service, UUID().uuidString]
+        writer.standardInput = input
+        writer.standardOutput = output
+        try writer.run()
+        let acquired = Data("acquired\n".utf8)
+        guard try output.fileHandleForReading.read(upToCount: acquired.count) == acquired else {
+            try input.fileHandleForWriting.close()
+            writer.waitUntilExit()
+            throw CocoaError(.fileReadUnknown)
+        }
+        let contender = SharedPlaybackOwnership(ownerBundleID: ownerID, accessGroup: nil, service: service, launchID: UUID())
+        expect(.busy) { _ = try contender.begin(operationID: UUID(), revision: UUID(), mode: .replacement, userTakeover: true) }
+        writer.terminate()
+        writer.waitUntilExit()
+        precondition(writer.terminationReason == .uncaughtSignal)
+        let relaunched = SharedPlaybackOwnership(ownerBundleID: ownerID, accessGroup: nil, service: service, launchID: UUID())
+        expect(.busy) { _ = try relaunched.begin(operationID: UUID(), revision: UUID(), mode: .replacement) }
+        let replacement = try relaunched.begin(operationID: UUID(), revision: UUID(), mode: .replacement, userTakeover: true)
+        try relaunched.cancelBeforeMutation(replacement)
+        try check(relaunched.snapshot() == saved && !relaunched.hasOutstandingRequest())
+        print("Pre-call recovery passed: a live child and automatic takeover stayed blocked; explicit replacement after termination restored the prior owner.")
+    }
+    #endif
+
     @MainActor
     private static func recoveryChecks() throws {
         let ownerID = "org.multimusic.app", launch = UUID()
@@ -205,6 +349,7 @@ struct SharedPlaybackOwnershipChecks {
             } else {
                 let replacement = try recovered.begin(operationID: UUID(), revision: UUID(), mode: .replacement, userTakeover: true)
                 assert(replacement.fence != lease.fence)
+                expect(.staleLease) { try original.markNativeRequest(lease) }
                 expect(.staleLease) { _ = try original.finish(lease, state: .active) }
                 _ = try recovered.finish(replacement, state: .active)
                 try check(!recovered.hasOutstandingRequest())
@@ -220,7 +365,7 @@ struct SharedPlaybackOwnershipChecks {
             let reading = SharedPlaybackOwnership.Reading(stable: true, queueRevision: lease.queueRevision, emptyAndStopped: empty)
             try check(original.settleQuarantine(reading: reading) == nil)
             try check(foreign.settleQuarantine(reading: reading) == nil)
-            try original.markNativeRequest(lease, callbackOutstanding: false)
+            try original.callbackReturned(lease)
             try check(original.settleQuarantine(reading: .init(stable: false, queueRevision: lease.queueRevision, emptyAndStopped: empty)) == nil)
             try check(original.settleQuarantine(reading: .init(stable: true, queueRevision: UUID(), emptyAndStopped: false)) == nil)
             let settled = try original.settleQuarantine(reading: reading)

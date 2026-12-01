@@ -4,7 +4,8 @@ import { test } from "node:test";
 import vm from "node:vm";
 import { fixture, song, element } from "./dom-fixture.mjs";
 
-const script = readFileSync(process.env.MULTIMUSIC_ADAPTER_PATH || new URL("../../Multimusic/Resources/YouTubeMusic.js", import.meta.url), "utf8");
+const script = readFileSync(new URL("../../Multimusic/Resources/Continuation.js", import.meta.url), "utf8") + "\n" +
+  readFileSync(process.env.MULTIMUSIC_ADAPTER_PATH || new URL("../../Multimusic/Resources/YouTubeMusic.js", import.meta.url), "utf8");
 function start(rows = [], options) {
   const env = fixture(rows, options);
   vm.runInNewContext(script, env);
@@ -1080,6 +1081,8 @@ test("mobile progress uses existing controls without repeated descendant searche
   assert.equal(slider.getAttribute("aria-valuenow"), "249");
   assert.equal(progress.style.transform, `scaleX(${249 / 454})`);
   assert.equal(queueTitle.textContent, "Original queue title");
+  env.advance(1000);
+  env.messages.length = 0;
   let searches = 0;
   for (const node of [env.bar, expanded, current, duration, slider]) {
     const query = node.querySelectorAll.bind(node);
@@ -2257,4 +2260,1308 @@ test("small-viewport mini-player is painted from Apple Music and the artwork sur
 test("a visible mini-player that loses its title still reports adapterChanged", () => {
   const { env } = smallViewportMiniEnvironment({ withTitle: false });
   assert.equal(env.messages.some(value => value.status === "adapterChanged"), true);
+});
+
+test("Up next follows Apple Music, respects the browsing position, and repaints replacement rows", () => {
+  const rows = ["BBBBBBBBBBB", "CCCCCCCCCCC", "DDDDDDDDDDD"].map(id => radioQueueRow(id, id, "Artist", "3:00"));
+  const env = startRadioQueue(rows);
+  const scrolled = [];
+  for (const row of rows) {
+    row.rect = { left: 0, top: 10, width: 200, height: 40, right: 200, bottom: 50 };
+    row.scrollIntoView = options => scrolled.push([row, options.block]);
+  }
+  rows[2].setAttribute("selected", "");
+  const advance = sourceID => env.window.Multimusic.applySnapshot({ ...env.snapshot, sourceID });
+  advance("BBBBBBBBBBB");
+  assert.equal(rows[0].getAttribute("selected"), "");
+  assert.equal(rows[2].getAttribute("selected"), null);
+  advance("CCCCCCCCCCC");
+  assert.equal(rows[0].getAttribute("aria-current"), null);
+  assert.equal(rows[0].getAttribute("selected"), null);
+  assert.equal(rows[1].getAttribute("aria-current"), "true");
+  assert.equal(rows[1].getAttribute("selected"), "");
+  assert.deepEqual(scrolled, [[rows[1], "nearest"]]);
+  rows[1].rect.top = 1000; rows[1].rect.bottom = 1040;
+  advance("DDDDDDDDDDD");
+  const replacement = radioQueueRow("DDDDDDDDDDD", "Current", "Artist", "3:00");
+  const queue = rows[2].parentElement;
+  queue.replaceChild(replacement, rows[2]);
+  env.mutate([{ target: queue, addedNodes: [replacement] }]);
+  assert.equal(replacement.getAttribute("selected"), "");
+  assert.equal(replacement.getAttribute("aria-current"), "true");
+  assert.equal(scrolled.length, 1);
+});
+
+test("a playlist continues after row 50 once per batch, including repeated anchor IDs", () => {
+  const rows = Array.from({ length: 103 }, (_, i) => song(i === 0 || i === 49 || i === 99 ? "AAAAAAAAAAA" :
+    String(i).padStart(11, "0"), `Song ${i}`));
+  const env = start(rows);
+  env.dispatch("click", env.headerPlay);
+  const request = batch => env.window.Multimusic.applySnapshot({ ...env.snapshot, continueAfter: "AAAAAAAAAAA", continuationBatch: batch });
+  const first = env.messages.find(message => message.type === "selection");
+  request(first.commandId); request(first.commandId);
+  const offers = () => env.messages.filter(message => message.type === "continuation");
+  assert.equal(offers().length, 1);
+  assert.equal(offers()[0].tracks.length, 50);
+  assert.equal(offers()[0].context.selectedOrdinal, 50);
+  assert.equal(offers()[0].tracks[0].title, "Song 50");
+  request(offers()[0].commandId);
+  assert.deepEqual(offers()[1].tracks.map(t => t.title), ["Song 100", "Song 101", "Song 102"]);
+});
+
+test("Up next supplies lazily loaded successors of the tapped radio song", () => {
+  const rows = ["BBBBBBBBBBB", "CCCCCCCCCCC"].map(id => radioQueueRow(id, id, "Artist", "3:00", { play: true }));
+  const env = startRadioQueue(rows);
+  env.dispatch("click", rows[1].querySelector("#play-button"));
+  const first = env.messages.find(message => message.type === "selection");
+  assert.deepEqual(first.tracks.map(t => t.id), ["CCCCCCCCCCC"]);
+  let loads = 0;
+  rows[1].rect = { top: 10, bottom: 40 };
+  rows[1].scrollIntoView = () => {
+    loads++;
+    rows[1].parentElement.appendChild(radioQueueRow("DDDDDDDDDDD", "Next song", "Artist", "2:00"));
+  };
+  const snapshot = { ...env.snapshot, continueAfter: "CCCCCCCCCCC", continuationBatch: first.commandId };
+  env.window.Multimusic.applySnapshot(snapshot);
+  env.advance(1500);
+  env.window.Multimusic.applySnapshot(snapshot);
+  const offers = env.messages.filter(message => message.type === "continuation");
+  assert.equal(loads, 1);
+  assert.equal(offers.length, 1);
+  assert.deepEqual(offers[0].tracks.map(t => t.id), ["DDDDDDDDDDD"]);
+  assert.equal(offers[0].context.kind, "radio");
+  assert.equal(offers[0].context.selectedOrdinal, 2);
+});
+
+test("search and home never offer the surrounding songs as a continuation", () => {
+  for (const path of ["/search?q=song", "/"]) {
+    const rows = [song("AAAAAAAAAAA", "Chosen"), song("BBBBBBBBBBB", "Elsewhere")];
+    const env = start(rows);
+    env.location.href = "https://music.youtube.com" + path;
+    env.dispatch("click", rows[0].querySelector("a"));
+    const selection = env.messages.find(message => message.type === "selection");
+    env.window.Multimusic.applySnapshot({ ...env.snapshot, continueAfter: selection.tracks[0].id, continuationBatch: selection.commandId });
+    assert.equal(env.messages.some(message => message.type === "continuation"), false);
+  }
+});
+
+test("consecutive copies in Up next follow the exact captured occurrence after an unreadable row", () => {
+  const rows = ["AAAAAAAAAAA", "BBBBBBBBBBB", "CCCCCCCCCCC", "CCCCCCCCCCC"].map(id =>
+    radioQueueRow(id, id, "Artist", "3:00", { play: true }));
+  rows[1].querySelector(".byline").textContent = "";
+  const env = startRadioQueue(rows);
+  env.dispatch("click", rows[0].querySelector("#play-button"));
+  const first = env.messages.find(m => m.type === "selection");
+  env.window.Multimusic.applySnapshot({ ...env.snapshot, continueAfter: "AAAAAAAAAAA", continuationBatch: first.commandId });
+  const offer = env.messages.find(m => m.type === "continuation");
+  assert.equal(offer.omitted, 1);
+  assert.equal(offer.context.selectedOrdinal, 2);
+  for (const index of [0, 1]) {
+    env.window.Multimusic.applySnapshot({ ...env.snapshot, sourceID: "CCCCCCCCCCC", sourceBatch: offer.commandId, sourceOffset: index });
+    assert.equal(rows[index + 2].getAttribute("selected"), "");
+    assert.equal(rows[(1 - index) + 2].getAttribute("selected"), null);
+  }
+});
+
+test("a moved playlist boundary cannot replay earlier rows or cross into another collection", () => {
+  const rows = Array.from({ length: 52 }, (_, i) => song(String(i).padStart(11, "0"), `Song ${i}`));
+  const env = start(rows);
+  env.dispatch("click", env.headerPlay);
+  const selection = env.messages.find(m => m.type === "selection");
+  const request = { ...env.snapshot, continueAfter: selection.tracks.at(-1).id, continuationBatch: selection.commandId };
+  const shelf = rows[0].parentElement;
+  shelf.children.splice(0, 1);
+  env.window.Multimusic.applySnapshot(request);
+  assert.equal(env.messages.some(m => m.type === "continuation"), false);
+  shelf.children.unshift(rows[0]);
+  rows[50].querySelector("a").setAttribute("href", "watch?v=BBBBBBBBBBB&list=PLother");
+  env.window.Multimusic.applySnapshot(request);
+  assert.equal(env.messages.some(m => m.type === "continuation"), false);
+});
+
+test("a playlist reorder across row 50 cannot replay an already captured occurrence", () => {
+  const rows = Array.from({ length: 52 }, (_, i) => song(String(i).padStart(11, "0"), `Song ${i + 1}`));
+  const env = start(rows);
+  env.dispatch("click", env.headerPlay);
+  const selection = env.messages.find(message => message.type === "selection");
+  assert.equal(selection.tracks.length, 50);
+  const shelf = rows[49].parentElement;
+  // Exchange rows 11 and 51 while leaving the same row 50 at the anchor.
+  shelf.replaceChild(element("gap"), rows[10]);
+  shelf.replaceChild(rows[10], rows[50]);
+  shelf.replaceChild(rows[50], shelf.querySelector("gap"));
+  env.window.Multimusic.applySnapshot({ ...env.snapshot,
+    continueAfter: selection.tracks.at(-1).id, continuationBatch: selection.commandId });
+  const offer = env.messages.find(message => message.type === "continuation");
+  assert.ok(!offer || offer.tracks.every(track => !selection.tracks.some(prior => prior.id === track.id)),
+    `Continuation replays a prepared row: ${offer?.tracks.map(track => track.title).join(", ")}`);
+});
+
+test("Up next follows a repeated playlist song to its second occurrence", () => {
+  const ids = ["AAAAAAAAAAA", "BBBBBBBBBBB", "AAAAAAAAAAA"];
+  const rows = ids.map((id, index) => song(id, `Song ${index + 1}`));
+  const queueRows = ids.map((id, index) => radioQueueRow(id, `Song ${index + 1}`, "Artist", "3:00"));
+  const env = start(rows);
+  env.document.body.appendChild(element("ytmusic-player-page", {}, [element("ytmusic-player-queue", {}, queueRows)]));
+  env.dispatch("click", env.headerPlay);
+  const selection = env.messages.find(message => message.type === "selection");
+  for (const [sourceOffset, sourceID] of ids.entries()) {
+    env.window.Multimusic.applySnapshot({ ...env.snapshot, sourceID, sourceBatch: selection.commandId, sourceOffset });
+  }
+  assert.deepEqual(rows.map(row => row.getAttribute("aria-current")), [null, null, "true"]);
+  assert.deepEqual(queueRows.map(row => row.getAttribute("selected")), [null, null, ""]);
+});
+
+test("Up next finds the first readable successor beyond 50 unavailable rows", () => {
+  const first = radioQueueRow("AAAAAAAAAAA", "First", "Artist", "3:00", { play: true });
+  const unavailable = Array.from({ length: 50 }, () => element("ytmusic-player-queue-item"));
+  const successor = radioQueueRow("BBBBBBBBBBB", "Next playable song", "Artist", "3:00");
+  const env = startRadioQueue([first, ...unavailable, successor]);
+  env.dispatch("click", first.querySelector("#play-button"));
+  const selection = env.messages.find(message => message.type === "selection");
+  const request = { ...env.snapshot, continueAfter: selection.tracks[0].id, continuationBatch: selection.commandId };
+  for (let attempt = 0; attempt < 5; attempt++) {
+    env.advance(1500);
+    env.window.Multimusic.applySnapshot(request);
+  }
+  const offers = env.messages.filter(message => message.type === "continuation");
+  assert.deepEqual(offers.flatMap(offer => offer.tracks.map(track => track.id)), ["BBBBBBBBBBB"]);
+});
+
+test("radio continuation rejects a successor explicitly linked to a different mix", () => {
+  const first = radioQueueRow("AAAAAAAAAAA", "First", "Artist", "3:00", { play: true });
+  const foreign = radioQueueRow("BBBBBBBBBBB", "Different mix", "Artist", "3:00");
+  foreign.querySelector(".song-title").appendChild(
+    element("a", { href: "watch?v=BBBBBBBBBBB&list=RDAMVMBBBBBBBBBBB" }));
+  const env = startRadioQueue([first, foreign]);
+  env.dispatch("click", first.querySelector("#play-button"));
+  const selection = env.messages.find(message => message.type === "selection");
+  assert.equal(selection.context.collectionID, "RDAMVMeNWfAvwxiCE");
+  env.window.Multimusic.applySnapshot({
+    ...env.snapshot, continueAfter: selection.tracks[0].id, continuationBatch: selection.commandId
+  });
+  assert.equal(env.messages.find(message => message.type === "continuation"), undefined);
+});
+
+test("ambiguous copies across two matching Up next sequences leave no claimed occurrence", () => {
+  const ids = ["AAAAAAAAAAA", "BBBBBBBBBBB", "AAAAAAAAAAA"];
+  const rows = ids.map(id => song(id, id));
+  const queueRows = [...ids, ...ids].map(id => radioQueueRow(id, id, "Artist", "3:00"));
+  const env = start(rows);
+  queueRows[0].setAttribute("selected", "");
+  env.document.body.appendChild(element("ytmusic-player-queue", {}, queueRows));
+  env.dispatch("click", env.headerPlay);
+  const selection = env.messages.find(message => message.type === "selection");
+  env.window.Multimusic.applySnapshot({ ...env.snapshot, sourceID: ids[2], sourceBatch: selection.commandId, sourceOffset: 2 });
+  assert.equal(rows[2].getAttribute("aria-current"), "true");
+  assert.ok(queueRows.every(row => row.getAttribute("selected") === null && row.getAttribute("aria-current") === null));
+});
+
+test("a redraw cannot move an occurrence from the first batch into the third", () => {
+  const ids = Array.from({ length: 101 }, (_, i) => String(i).padStart(11, "0"));
+  const rows = ids.map(id => song(id, id));
+  const env = start(rows);
+  env.dispatch("click", env.headerPlay);
+  const first = env.messages.find(message => message.type === "selection");
+  const advance = batch => env.window.Multimusic.applySnapshot({
+    ...env.snapshot, continueAfter: batch.tracks.at(-1).id, continuationBatch: batch.commandId
+  });
+  advance(first);
+  const second = env.messages.find(message => message.type === "continuation");
+  assert.equal(second.tracks.length, 50);
+  const shelf = rows[0].parentElement;
+  shelf.replaceChild(song(ids[100], ids[100]), rows[0]);
+  shelf.replaceChild(song(ids[0], ids[0]), rows[100]);
+  advance(second);
+  assert.equal(env.messages.filter(message => message.type === "continuation").length, 1);
+});
+
+test("a repeated song follows its surrounding rows when the old slot is reused after a redraw", () => {
+  const ids = ["AAAAAAAAAAA", "BBBBBBBBBBB", "AAAAAAAAAAA", "CCCCCCCCCCC"];
+  const rows = ids.map(id => song(id, id));
+  const env = start(rows);
+  env.dispatch("click", env.headerPlay);
+  const selection = env.messages.find(message => message.type === "selection");
+  const snapshot = { ...env.snapshot, sourceID: ids[2], sourceBatch: selection.commandId, sourceOffset: 2 };
+  env.window.Multimusic.applySnapshot(snapshot);
+  assert.equal(rows[2].getAttribute("aria-current"), "true");
+
+  const shelf = rows[0].parentElement;
+  const redraw = ["DDDDDDDDDDD", "AAAAAAAAAAA", ...ids].map(id => song(id, id));
+  shelf.textContent = "";
+  for (const row of redraw) shelf.appendChild(row);
+  env.mutate([{ target: shelf, addedNodes: redraw, removedNodes: rows }]);
+  assert.deepEqual(redraw.map(row => row.getAttribute("aria-current")), [null, null, null, null, "true", null]);
+});
+
+test("Up next rechecks a skipped window when an earlier row becomes readable", () => {
+  const first = radioQueueRow("AAAAAAAAAAA", "First", "Artist", "3:00", { play: true });
+  const unavailable = Array.from({ length: 50 }, () => element("ytmusic-player-queue-item"));
+  const later = radioQueueRow("CCCCCCCCCCC", "Later", "Artist", "3:00");
+  const env = startRadioQueue([first, ...unavailable, later]);
+  env.dispatch("click", first.querySelector("#play-button"));
+  const selection = env.messages.find(message => message.type === "selection");
+  const snapshot = { ...env.snapshot, continueAfter: selection.tracks[0].id, continuationBatch: selection.commandId };
+  const offers = () => env.messages.filter(message => message.type === "continuation");
+  env.window.Multimusic.applySnapshot(snapshot);
+  assert.equal(offers().length, 0);
+  const earlier = radioQueueRow("BBBBBBBBBBB", "Earlier", "Artist", "3:00");
+  first.parentElement.replaceChild(earlier, unavailable[0]);
+  env.advance(1500);
+  env.window.Multimusic.applySnapshot(snapshot);
+  assert.deepEqual(offers()[0].tracks.map(track => track.id), ["BBBBBBBBBBB"]);
+  assert.equal(offers()[0].context.selectedOrdinal, 1);
+});
+
+test("leaving the collection or selecting a replacement blocks an old continuation request", () => {
+  const rows = Array.from({ length: 51 }, (_, index) => song(String(index).padStart(11, "0"), `Song ${index}`));
+  const env = start(rows);
+  const originalURL = env.location.href;
+  env.dispatch("click", env.headerPlay);
+  const first = env.messages.find(message => message.type === "selection");
+  const request = { ...env.snapshot, continueAfter: first.tracks.at(-1).id, continuationBatch: first.commandId };
+  const offers = () => env.messages.filter(message => message.type === "continuation");
+  env.location.href = "https://music.youtube.com/search?q=replacement";
+  env.window.Multimusic.applySnapshot(request);
+  assert.equal(offers().length, 0);
+
+  env.dispatch("click", rows[10].querySelector(".title a"));
+  const replacement = env.messages.filter(message => message.type === "selection").at(-1);
+  assert.notEqual(replacement.commandId, first.commandId);
+  assert.equal(replacement.context.kind, "search");
+  env.location.href = originalURL;
+  env.window.Multimusic.applySnapshot(request);
+  assert.equal(offers().length, 0);
+});
+
+test("returning to the same playlist before the first offer does not revive continuation", () => {
+  const rows = Array.from({ length: 51 }, (_, index) => song(String(index).padStart(11, "0"), `Song ${index}`));
+  const env = start(rows);
+  const originalURL = env.location.href;
+  env.dispatch("click", env.headerPlay);
+  const selection = env.messages.find(message => message.type === "selection");
+  env.location.href = "https://music.youtube.com/search?q=another";
+  env.location.href = originalURL;
+  env.dispatch("popstate", env.window);
+
+  env.window.Multimusic.applySnapshot({
+    ...env.snapshot, continueAfter: selection.tracks.at(-1).id, continuationBatch: selection.commandId
+  });
+  assert.equal(env.messages.some(message => message.type === "continuation"), false,
+    "Going back must not make the original selection eligible for a first continuation offer");
+});
+
+test("the list marker follows the playing song when a redraw reuses the row links", () => {
+  const ids = ["AAAAAAAAAAA", "BBBBBBBBBBB", "CCCCCCCCCCC"];
+  const rows = ids.map(id => song(id, id));
+  const env = start(rows);
+  const playing = { ...env.snapshot, sourceID: ids[1], revision: 1 };
+  env.window.Multimusic.applySnapshot(playing);
+  assert.deepEqual(rows.map(row => row.getAttribute("aria-current")), [null, "true", null]);
+
+  const links = rows.slice(1).map(row => row.querySelector(".title a"));
+  const [oldHref, newHref] = links.map(link => link.getAttribute("href"));
+  links[0].setAttribute("href", newHref);
+  links[1].setAttribute("href", oldHref);
+  env.mutate(links.map(target => ({ type: "attributes", target, attributeName: "href" })));
+  env.window.Multimusic.applySnapshot({ ...playing, position: playing.position + 1, revision: 2 });
+  assert.deepEqual(rows.map(row => row.getAttribute("aria-current")), [null, null, "true"]);
+});
+
+test("a returned YouTube tap survives delayed visit delivery and retires on the next departure", () => {
+  const rows = Array.from({ length: 51 }, (_, i) => song(String(i).padStart(11, "0"), String(i)));
+  const env = start(rows), bridge = env.window.Multimusic, href = env.location.href;
+  bridge.applySnapshot({ ...env.snapshot, pageVisit: "first", pageURL: href });
+  env.dispatch("click", rows[0].querySelector("a"));
+  const old = env.messages.find(message => message.type === "selection");
+  env.location.href = "https://music.youtube.com/search";
+  env.dispatch("multimusic-history-change", env.window);
+  env.location.href = href;
+  env.dispatch("popstate", env.window);
+  assert.equal(bridge.confirmSelection(old.commandId, href, "returned"), false);
+
+  bridge.applySnapshot({ ...env.snapshot, pageVisit: "away", pageURL: "https://music.youtube.com/search" });
+  env.dispatch("click", rows[0].querySelector("a"));
+  const fresh = env.messages.filter(message => message.type === "selection").at(-1);
+  assert.equal(fresh.pageVisit, "first");
+  assert.equal(bridge.confirmSelection(fresh.commandId, href, "first"), true);
+  assert.equal(bridge.confirmSelection(fresh.commandId, href, "returned"), true);
+  bridge.applySnapshot({ ...env.snapshot, pageVisit: "returned", continuationBatch: fresh.commandId,
+    continueAfter: fresh.tracks.at(-1).id });
+  const offers = env.messages.filter(message => message.type === "continuation");
+  assert.deepEqual(offers.flatMap(message => message.tracks.map(track => track.id)), ["00000000050"]);
+  assert.equal(offers[0].pageVisit, "returned");
+  env.dispatch("pagehide", env.window);
+  assert.equal(bridge.confirmSelection(fresh.commandId, href, "returned"), false);
+});
+
+test("YouTube browsing recognizes the same album as a tap without submitting a selection", () => {
+  const rows = [song("AAAAAAAAAAA", "One"), song("BBBBBBBBBBB", "Two")];
+  const env = start(rows, { albumArtist: "Daft Punk" }), bridge = env.window.Multimusic;
+  rows[0].closest("ytmusic-shelf-renderer").parentElement.appendChild(
+    element("ytmusic-shelf-renderer", {}, [song("CCCCCCCCCCC", "Recommendation")]));
+  const context = bridge.browsedAlbum();
+  assert.equal(env.messages.length, 0);
+  env.dispatch("click", rows[0].querySelector("a"));
+  assert.deepEqual(structuredClone(context), env.messages.find(m => m.type === "selection").context);
+  env.location.href = "https://music.youtube.com/playlist?list=other";
+  assert.equal(bridge.browsedAlbum(), null);
+  env.location.href = "https://music.youtube.com/browse/MPREexample";
+  assert.deepEqual(structuredClone(bridge.browsedAlbum()), structuredClone(context));
+  env.document.visibilityState = "hidden";
+  assert.equal(bridge.browsedAlbum(), null);
+});
+
+test("YouTube browsing skips playlists, search and ambiguous album headers", () => {
+  const regular = start([song("AAAAAAAAAAA", "One")]);
+  assert.equal(regular.window.Multimusic.browsedAlbum(), null);
+  const env = start([song("AAAAAAAAAAA", "One")], { albumArtist: "Artist" });
+  env.location.href = "https://music.youtube.com/search?q=One";
+  assert.equal(env.window.Multimusic.browsedAlbum(), null);
+  env.location.href = "https://music.youtube.com/browse/MPREexample";
+  env.document.body.appendChild(element("ytmusic-responsive-header-renderer", { "is-album-detail-page": "" }));
+  assert.equal(env.window.Multimusic.browsedAlbum(), null);
+});
+
+const residue = JSON.parse(readFileSync(new URL("../Fixtures/YouTube/residue-mix.json", import.meta.url)));
+const radioScript = readFileSync(new URL("../../Multimusic/Resources/YouTubeRadio.js", import.meta.url), "utf8");
+
+function capturedMix(count = residue.rows.length) {
+  const rows = Array.from({ length: count }, (_, i) => {
+    const source = structuredClone(residue.rows[i % residue.rows.length]);
+    const row = radioQueueRow(source.data.videoId, source.title, source.byline, source.duration, { play: true, src: source.image });
+    row.data = source.data;
+    row.querySelector("#play-button").data = source.overlay;
+    row.appendChild(element("ytmusic-menu-renderer", {}, [element("button", { "aria-label": "Action menu" })]));
+    return row;
+  });
+  const env = startRadioQueue(rows);
+  env.location.href = residue.url;
+  env.Event = Event;
+  vm.runInNewContext(radioScript, env);
+  for (const row of rows) row.dispatchEvent = event => env.dispatch(event.type, row, { target: row });
+  const chips = residue.chips.map(({ title, list }, i) => {
+    const tab = element("button", { role: "tab", "aria-selected": String(i === 0) }, [], title);
+    const chip = element("ytmusic-chip-cloud-chip-renderer", {}, [tab]);
+    chip.data = { isSelected: i === 0, navigationEndpoint: { queueUpdateCommand: { fetchContentsCommand: { watchEndpoint: { playlistId: list } } } } };
+    rows[0].parentElement.appendChild(chip);
+    return chip;
+  });
+  return { env, rows, chips };
+}
+
+test("touching a captured Residue mix row or its overlay starts the tapped occurrence and ordered suffix once", () => {
+  for (const selector of [".song-title", "#play-button"]) {
+    const { env, rows } = capturedMix();
+    const target = rows[1].querySelector(selector);
+    const finger = { identifier: 3, clientX: 40, clientY: 100 };
+    env.dispatch("touchstart", target, { touches: [finger], changedTouches: [finger] });
+    env.dispatch("touchend", target, { touches: [], changedTouches: [finger] });
+    env.dispatch("click", target, { sourceCapabilities: { firesTouchEvents: true } });
+    const selections = env.messages.filter(x => x.type === "selection");
+    assert.equal(selections.length, 1);
+    assert.deepEqual(selections[0].tracks.map(t => t.id), residue.rows.slice(1).map(r => r.data.videoId));
+    assert.deepEqual(selections[0].tracks[0], { id: "3AtyOERupJc", title: "Dread", artist: "A. G. Cook", duration: 350 });
+    assert.equal(selections[0].context.selectedOrdinal, 1);
+    assert.equal(selections[0].context.collectionID, residue.chips[0].list);
+    env.window.Multimusic.applySnapshot({ ...env.snapshot, state: "playing", sourceID: rows[2].data.videoId,
+      sourceBatch: selections[0].commandId, sourceOffset: 1 });
+    assert.equal(rows[2].getAttribute("selected"), "");
+    assert.equal(rows[2].getAttribute("aria-current"), "true");
+  }
+});
+
+test("a verified live mix keeps repeated recordings, caps the batch at 50 and offers its own tail", () => {
+  const { env, rows } = capturedMix(54);
+  env.dispatch("click", rows[0].querySelector("#play-button"));
+  const [first] = env.messages.filter(x => x.type === "selection");
+  assert.deepEqual(first.tracks.map(t => t.id), rows.slice(0, 50).map(r => r.data.videoId));
+  assert.equal(first.capped, true);
+  const state = { ...env.snapshot, continueAfter: first.tracks.at(-1).id, continuationBatch: first.commandId };
+  env.window.Multimusic.applySnapshot(state);
+  env.window.Multimusic.applySnapshot(state);
+  const offers = env.messages.filter(x => x.type === "continuation");
+  assert.equal(offers.length, 1);
+  assert.deepEqual(offers[0].tracks.map(t => t.id), rows.slice(50).map(r => r.data.videoId));
+  assert.equal(offers[0].context.selectedOrdinal, 50);
+});
+
+test("a recycled radio overlay, stale text, conflicting public link or unrelated mix cannot select a song", () => {
+  for (const change of [
+    r => { r.querySelector("#play-button").data.playNavigationEndpoint.watchEndpoint.videoId = residue.rows[1].data.videoId; },
+    r => { r.querySelector(".song-title").textContent = "Previous title"; },
+    r => { r.querySelector(".byline").textContent = "Previous artist"; },
+    r => { r.querySelector(".duration").textContent = "4:17"; },
+    r => { r.appendChild(element("a", { href: "watch?v=XXXXXXXXXXX" })); },
+    r => { for (const e of [r.data.navigationEndpoint, r.querySelector("#play-button").data.playNavigationEndpoint]) e.watchEndpoint.playlistId = "RDanother"; }
+  ]) {
+    const { env, rows } = capturedMix();
+    change(rows[0]);
+    env.dispatch("click", rows[0].querySelector("#play-button"));
+    assert.deepEqual(env.messages.map(x => x.status), ["unreadable"]);
+  }
+});
+
+test("the action menu and chip stay on the site, a refined mix needs a new tap", () => {
+  const { env, rows, chips } = capturedMix(52);
+  env.dispatch("click", rows[0].querySelector("button"));
+  env.dispatch("click", chips[1].querySelector("button"));
+  assert.equal(env.messages.length, 0);
+  env.dispatch("click", rows[0].querySelector(".song-title"));
+  const [first] = env.messages.filter(x => x.type === "selection");
+  for (const [i, chip] of chips.entries()) {
+    chip.data.isSelected = i === 1;
+    chip.querySelector("button").setAttribute("aria-selected", String(i === 1));
+  }
+  for (const r of rows.slice(2)) {
+    for (const e of [r.data.navigationEndpoint, r.querySelector("#play-button").data.playNavigationEndpoint])
+      e.watchEndpoint.playlistId = residue.chips[1].list;
+  }
+  env.window.Multimusic.applySnapshot({ ...env.snapshot, continueAfter: first.tracks.at(-1).id, continuationBatch: first.commandId });
+  assert.equal(env.messages.some(x => x.type === "continuation"), false);
+  env.dispatch("click", rows[2].querySelector("#play-button"));
+  const next = env.messages.filter(x => x.type === "selection").at(-1);
+  assert.equal(next.context.collectionID, residue.chips[1].list);
+  assert.deepEqual(next.tracks.map(t => t.id), rows.slice(2).map(r => r.data.videoId));
+});
+
+test("the playing mix occurrence's overlay pauses and resumes, without selecting or restarting the batch", () => {
+  const { env, rows } = capturedMix();
+  env.dispatch("click", rows[0].querySelector(".song-title"));
+  const [selection] = env.messages.filter(x => x.type === "selection");
+  const overlay = rows[1].querySelector("#play-button");
+  const playing = { ...env.snapshot, sourceID: rows[1].data.videoId, sourceBatch: selection.commandId, sourceOffset: 1, state: "playing" };
+  env.window.Multimusic.applySnapshot(playing);
+  assert.equal(overlay.getAttribute("aria-label"), "Pause Dread");
+  env.dispatch("click", overlay);
+  env.window.Multimusic.applySnapshot({ ...playing, state: "paused" });
+  assert.equal(overlay.getAttribute("aria-label"), "Play Dread");
+  env.dispatch("click", overlay);
+  assert.deepEqual(env.messages.filter(x => x.type === "command").map(x => x.command), ["pause", "play"]);
+  assert.equal(env.messages.filter(x => x.type === "selection").length, 1);
+});
+
+test("the live radio panel uses its top bar for transport and still reports a missing top-bar control", () => {
+  const { env, rows } = capturedMix();
+  const page = rows[0].closest("ytmusic-player-page");
+  env.bar.setAttribute("id", "top-player-bar");
+  page.appendChild(env.bar);
+  page.appendChild(element("ytmusic-player"));
+  env.mutate([{ type: "childList", target: page, addedNodes: [env.bar] }]);
+  assert.equal(env.messages.some(x => x.status === "adapterChanged"), false);
+  env.play.setAttribute("hidden", "");
+  env.mutate([{ type: "childList", target: page, addedNodes: [env.bar] }]);
+  assert.equal(env.messages.some(x => x.status === "adapterChanged"), true);
+});
+
+test("a radio layout with only the older video thumbnail still uses its original single-song selection", () => {
+  const { env, rows } = capturedMix();
+  const row = rows[1], id = row.data.videoId, image = row.querySelector("img");
+  image.currentSrc = `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
+  image.setAttribute("src", image.currentSrc);
+  delete row.querySelector("#play-button").data;
+  env.dispatch("click", row.querySelector("#play-button"));
+  assert.deepEqual(env.messages.filter(x => x.type === "selection").map(x => x.tracks.map(t => t.id)), [[id]]);
+});
+
+const angel = JSON.parse(readFileSync(new URL("../Fixtures/YouTube/angel-single-start.json", import.meta.url)));
+const angelID = angel.rows[0].data.videoId;
+
+// The captured search song, the player page YouTube keeps mounted, and the queue it renders after the tap.
+function singleStartPage({ autoplay = angel.autoplay, container = angel.source.container, list = null } = {}) {
+  const env = start();
+  env.Event = Event;
+  vm.runInNewContext(radioScript, env);
+  env.location.href = "https://music.youtube.com" + angel.source.page;
+  const source = song(angelID, angel.source.title, { list, artist: angel.source.artist, duration: "" });
+  env.document.body.appendChild(element(container, {}, [element("ytmusic-shelf-renderer", {}, [source])]));
+  const queue = element("ytmusic-player-queue");
+  queue.style.display = "none";
+  const toggle = element("tp-yt-paper-toggle-button", { id: "automix", "aria-pressed": autoplay });
+  const page = env.document.body.appendChild(element("ytmusic-player-page", {}, [toggle, element("ytmusic-tab-renderer", {}, [queue])]));
+  function render({ count = angel.rows.length, url = angel.url, edit = () => {}, chips = angel.chips } = {}) {
+    env.location.href = url;
+    queue.textContent = "";
+    const contents = queue.appendChild(element("div", { id: "contents" }));
+    const automix = queue.appendChild(element("div", { id: "automix-contents" }));
+    const rows = angel.rows.slice(0, count).map((captured, index) => {
+      const source = structuredClone(captured);
+      edit(source, index);
+      const row = radioQueueRow(source.data.videoId, source.title, source.byline, source.duration, { play: true, src: source.image });
+      row.data = source.data;
+      row.querySelector("#play-button").data = source.overlay;
+      row.dispatchEvent = event => env.dispatch(event.type, row, { target: row });
+      (source.section === "contents" ? contents : automix).appendChild(row);
+      return row;
+    });
+    for (const [i, chip] of chips.entries()) {
+      const node = queue.appendChild(element("ytmusic-chip-cloud-chip-renderer", {}, [element("button", { role: "tab", "aria-selected": String(chip.selected) }, [], chip.title)]));
+      node.data = { isSelected: chip.selected, navigationEndpoint: { queueUpdateCommand: { fetchContentsCommand: { watchEndpoint: { playlistId: chip.list } } } } };
+      if (i > 2) break;
+    }
+    return rows;
+  }
+  return { env, source, page, queue, toggle, render };
+}
+
+test("a single search or home song keeps YouTube's tap and starts with the automix YouTube queues after it", () => {
+  for (const [container, list] of [["ytmusic-search-page", null], ["ytmusic-home-page", null], ["ytmusic-home-page", "RDAMVM" + angelID]]) {
+    const { env, source, render } = singleStartPage({ container, list });
+    const link = source.querySelector(".title a");
+    const finger = { identifier: 4, clientX: 120, clientY: 300 };
+    assert.equal(env.dispatch("touchstart", link, { touches: [finger], changedTouches: [finger] }).prevented, false);
+    assert.equal(env.dispatch("touchend", link, { touches: [], changedTouches: [finger] }).prevented, false);
+    assert.equal(env.dispatch("click", link).prevented, false);
+    env.advance(500);
+    assert.equal(env.messages.some(x => x.type === "selection"), false);
+    const url = list ? `${angel.url}&list=${list}` : angel.url;
+    const rows = render({ url });
+    env.advance(100);
+    const selections = env.messages.filter(x => x.type === "selection");
+    assert.equal(selections.length, 1);
+    assert.deepEqual(selections[0].tracks.map(t => t.id), angel.rows.slice(0, 50).map(r => r.data.videoId));
+    assert.deepEqual(selections[0].tracks[0], { id: angelID, title: "Angel (feat. Horace Andy)", artist: "Massive Attack", duration: 380 });
+    assert.deepEqual(selections[0].context, { provider: "youtubeMusic", kind: "radio", selectedSourceID: angelID, selectedOrdinal: 0, collectionID: "RDAMVM" + angelID });
+    assert.equal(selections[0].capped, true);
+    assert.equal(selections[0].pageURL, url);
+    env.advance(7000);
+    assert.deepEqual([...new Set(env.messages.filter(x => x.type === "selection").map(x => x.commandId))], [selections[0].commandId]);
+    const request = { ...env.snapshot, continueAfter: selections[0].tracks.at(-1).id, continuationBatch: selections[0].commandId };
+    env.window.Multimusic.applySnapshot(request);
+    const offers = env.messages.filter(x => x.type === "continuation");
+    assert.deepEqual(offers.map(x => x.tracks.map(t => t.id)), [[rows[50].data.videoId]]);
+    assert.equal(offers[0].context.selectedOrdinal, 50);
+  }
+});
+
+test("a single song falls back to its original one-song selection when YouTube shows no automix", () => {
+  const expected = [{ id: angelID, title: angel.source.title, artist: angel.source.artist }];
+  // YouTube never navigates.
+  let { env, source, render } = singleStartPage();
+  env.dispatch("click", source.querySelector(".title a"));
+  env.advance(1900);
+  assert.equal(env.messages.some(x => x.type === "selection"), false);
+  env.advance(200);
+  let [selection] = env.messages.filter(x => x.type === "selection");
+  assert.deepEqual(selection.tracks, expected);
+  assert.equal(selection.context.kind, "search");
+  // YouTube opens the song but its automix never arrives.
+  ({ env, source, render } = singleStartPage());
+  env.dispatch("click", source.querySelector(".title a"));
+  render({ count: 1 });
+  env.advance(5900);
+  assert.equal(env.messages.some(x => x.type === "selection"), false);
+  env.advance(200);
+  [selection] = env.messages.filter(x => x.type === "selection");
+  assert.deepEqual(selection.tracks, expected);
+});
+
+test("Autoplay off keeps the immediate one-song selection without waiting", () => {
+  const { env, source } = singleStartPage({ autoplay: "false" });
+  assert.equal(env.dispatch("click", source.querySelector(".title a")).prevented, true);
+  const [selection] = env.messages.filter(x => x.type === "selection");
+  assert.deepEqual(selection.tracks.map(t => t.id), [angelID]);
+  assert.equal(selection.context.kind, "search");
+});
+
+test("Autoplay switched off while YouTube opens the song sends the song alone at once", () => {
+  const { env, source, toggle, render } = singleStartPage();
+  env.dispatch("click", source.querySelector(".title a"));
+  render({ count: 1 });
+  toggle.setAttribute("aria-pressed", "false");
+  env.advance(100);
+  const [selection] = env.messages.filter(x => x.type === "selection");
+  assert.deepEqual(selection.tracks.map(t => t.id), [angelID]);
+});
+
+test("a page that opens another song abandons the single start", () => {
+  for (const url of ["https://music.youtube.com/watch?v=Tb0MC0jFv6M", angel.url.replace(angelID, "Tb0MC0jFv6M") + "&list=RDAMVMTb0MC0jFv6M",
+    "https://music.youtube.com/", "https://music.youtube.com/browse/MPREb_CA6gpEcQntH"]) {
+    const { env, source, render } = singleStartPage();
+    env.dispatch("click", source.querySelector(".title a"));
+    render({ url });
+    env.advance(7000);
+    assert.equal(env.messages.some(x => x.type === "selection"), false, url);
+  }
+});
+
+test("a stale or tampered queue cannot complete a single start", () => {
+  for (const options of [
+    { edit: (row, i) => { if (i === 0) row.data.navigationEndpoint.watchEndpoint.playlistId = "RDAMVMother"; } },
+    { edit: (row, i) => { if (i === 0) row.title = "Previous title"; } },
+    { edit: (row, i) => { if (i > 0) row.overlay.playNavigationEndpoint.watchEndpoint.playlistId = "RDAMVMother"; } }
+  ]) {
+    const { env, source, render } = singleStartPage();
+    env.dispatch("click", source.querySelector(".title a"));
+    render(options);
+    env.advance(5900);
+    assert.equal(env.messages.some(x => x.type === "selection"), false);
+    env.advance(200);
+    assert.deepEqual(env.messages.filter(x => x.type === "selection").map(x => x.tracks.length), [1]);
+  }
+});
+
+test("stale chips from an earlier mix leave the automix unread", () => {
+  const { env, render } = singleStartPage();
+  const rows = render();
+  for (const chip of env.document.querySelectorAll("ytmusic-chip-cloud-chip-renderer"))
+    chip.data.navigationEndpoint.queueUpdateCommand.fetchContentsCommand.watchEndpoint.playlistId = "RDAMVM66A_3uwuZ_I";
+  const read = row => { row.dispatchEvent(new Event("multimusic-read-radio")); return row.getAttribute("data-multimusic-radio"); };
+  assert.equal(read(rows[0]), "invalid");
+  assert.equal(read(rows[1]), "invalid");
+});
+
+test("the expanded player's full-screen button and the covered page bar are not missing controls", () => {
+  const { env, page, render } = singleStartPage();
+  render();
+  const controls = page.appendChild(element("ytmusic-player-controls", {}, [
+    element("yt-formatted-string", { class: "title" }), element("yt-icon-button", { id: "play-pause-button", class: "play-pause-button" }, [element("button")])]));
+  const player = page.appendChild(element("ytmusic-player", { id: "player" }, [
+    element("yt-icon-button", { class: "fullscreen-button" }, [element("button", { "aria-label": "Enter full screen" })])]));
+  env.bar.setAttribute("player-page-open", "");
+  for (const play of env.bar.querySelectorAll(".play-pause-button")) play.style.display = "none";
+  env.mutate([{ type: "childList", target: page, addedNodes: [controls, player] }]);
+  assert.equal(env.messages.some(x => x.status === "adapterChanged"), false);
+  page.setAttribute("hidden", "");
+  env.mutate([{ type: "childList", target: page, addedNodes: [controls] }]);
+  assert.equal(env.messages.some(x => x.status === "adapterChanged"), true);
+});
+
+test("a video's start overlay on the expanded artwork surface is not missing controls", () => {
+  // Captured from a single-song video start (DrTJ6BnFdr0) with playback refused: the surface shows the HTML5
+  // player's large Play overlay and a hidden title, while the expanded controls own the transport.
+  const { env, page, render } = singleStartPage();
+  render();
+  const controls = page.appendChild(element("ytmusic-player-controls", {}, [
+    element("yt-formatted-string", { class: "title" }), element("yt-icon-button", { id: "play-pause-button", class: "play-pause-button" }, [element("button")])]));
+  const chrome = element("button", { class: "ytp-play-button ytp-button", "aria-label": "Play" });
+  chrome.style.display = "none";
+  const title = element("div", { class: "ytp-title-text" });
+  title.style.display = "none";
+  const player = page.appendChild(element("ytmusic-player", { id: "player", "video-mode": "", "playback-mode": "OMV_PREFERRED", "player-page-open": "" }, [
+    element("div", { id: "song-video" }, [element("div", {}, [element("div", { id: "movie_player", class: "html5-video-player" }, [
+      title, element("div", {}, [element("button", { class: "ytp-large-play-button ytp-button", "aria-label": "Play" })]),
+      element("div", { class: "ytp-chrome-bottom" }, [chrome])])])]),
+    element("div", { id: "song-media-window" }, [
+      element("yt-icon-button", { class: "fullscreen-button" }, [element("button", { "aria-label": "Enter full screen" })])])]));
+  env.bar.setAttribute("player-page-open", "");
+  for (const play of env.bar.querySelectorAll(".play-pause-button")) play.style.display = "none";
+  env.mutate([{ type: "childList", target: page, addedNodes: [controls, player] }]);
+  assert.equal(env.messages.some(x => x.status === "adapterChanged"), false);
+  // The video's own transport is still checked: once it shows Play without a title, the surface is broken.
+  chrome.style.display = "";
+  env.mutate([{ type: "childList", target: page, addedNodes: [player] }]);
+  assert.equal(env.messages.some(x => x.status === "adapterChanged"), true);
+});
+
+test("an open Up next whose nested miniplayer owns the controls is not missing controls", () => {
+  const { env, page, render } = singleStartPage();
+  const rows = render();
+  page.querySelector("ytmusic-player-queue").style.display = "";
+  const mini = page.appendChild(element("ytmusic-miniplayer", { slot: "player-bar" }, [
+    element("div", { class: "ytmusicTrackInfoTitle" }), element("button", { "aria-label": "Pause" })]));
+  env.mutate([{ type: "childList", target: page, addedNodes: [mini] }]);
+  assert.equal(env.messages.some(x => x.status === "adapterChanged"), false);
+  mini.querySelector("button").setAttribute("hidden", "");
+  env.mutate([{ type: "childList", target: page, addedNodes: [mini] }]);
+  assert.equal(env.messages.some(x => x.status === "adapterChanged"), true);
+  assert.ok(rows.length);
+});
+
+test("a reopened player still listing the previous queue keeps its nested top bar as the controls", () => {
+  const { env, page, render } = singleStartPage();
+  render({ url: "https://music.youtube.com/watch?v=yqoADMiCLmc" });
+  page.querySelector("ytmusic-player-queue").style.display = "";
+  env.bar.setAttribute("id", "top-player-bar");
+  page.appendChild(env.bar);
+  env.mutate([{ type: "childList", target: page, addedNodes: [env.bar] }]);
+  assert.equal(env.messages.some(x => x.status === "adapterChanged"), false);
+  env.play.setAttribute("hidden", "");
+  env.mutate([{ type: "childList", target: page, addedNodes: [env.bar] }]);
+  assert.equal(env.messages.some(x => x.status === "adapterChanged"), true);
+});
+
+test("bars redrawn while YouTube opens a tapped song are checked once its selection is sent", () => {
+  const { env, source, page, render } = singleStartPage();
+  env.dispatch("click", source.querySelector(".title a"));
+  env.bar.setAttribute("id", "top-player-bar");
+  page.appendChild(env.bar);
+  env.play.setAttribute("hidden", "");
+  env.mutate([{ type: "childList", target: page, addedNodes: [env.bar] }]);
+  assert.equal(env.messages.some(x => x.status === "adapterChanged"), false);
+  render();
+  env.advance(100);
+  assert.equal(env.messages.filter(x => x.type === "selection").length, 1);
+  assert.equal(env.messages.some(x => x.status === "adapterChanged"), true);
+});
+
+// Native sends its Clear and Reset count with every snapshot; a stopped, empty snapshot alone repeats while Music is idle.
+const nativeState = (env, values) => env.window.Multimusic.applySnapshot({ ...env.snapshot, clearRequests: 0, ...values });
+const stopped = { sourceID: null, title: "", artist: "", state: "stopped", position: 0, duration: 0, synchronized: false };
+const selectionsOf = env => [...new Map(env.messages.filter(x => x.type === "selection").map(x => [x.commandId, x])).values()];
+
+test("Clear while YouTube's automix is delayed leaves nothing to start afterwards", () => {
+  const { env, source, render } = singleStartPage();
+  nativeState(env, stopped);
+  env.dispatch("click", source.querySelector(".title a"));
+  render({ count: 1 });
+  env.advance(1000);
+  nativeState(env, { ...stopped, clearRequests: 1 });
+  render();
+  env.advance(8000);
+  assert.deepEqual(selectionsOf(env), []);
+});
+
+test("Reset while YouTube's automix is delayed leaves the reset queue alone", () => {
+  const { env, source, render } = singleStartPage();
+  nativeState(env, { state: "playing", synchronized: true });
+  env.dispatch("click", source.querySelector(".title a"));
+  env.advance(600);
+  nativeState(env, { ...stopped, clearRequests: 1 });
+  render();
+  env.advance(8000);
+  assert.deepEqual(selectionsOf(env), []);
+});
+
+test("the one-song fallback cannot fire after Clear", () => {
+  const { env, source } = singleStartPage();
+  nativeState(env, stopped);
+  env.dispatch("click", source.querySelector(".title a"));
+  env.advance(1500);
+  nativeState(env, { ...stopped, clearRequests: 1 });
+  env.advance(8000);
+  assert.deepEqual(selectionsOf(env), []);
+});
+
+test("an idle stopped snapshot repeating during the wait does not cancel the start", () => {
+  const { env, source, render } = singleStartPage();
+  nativeState(env, stopped);
+  env.dispatch("click", source.querySelector(".title a"));
+  for (let i = 1; i <= 3; i++) { env.advance(300); nativeState(env, { ...stopped, revision: i }); }
+  render();
+  env.advance(100);
+  const [selection] = selectionsOf(env);
+  assert.equal(selection.tracks.length, 50);
+  assert.equal(selection.clearRequestsAtTap, 0);
+});
+
+test("a newer tap replaces the delayed start, so only the newer song's queue is sent", () => {
+  // Another song row.
+  let { env, source, render } = singleStartPage();
+  nativeState(env, stopped);
+  const otherID = "Tb0MC0jFv6M", searchURL = env.location.href;
+  const other = song(otherID, "Teardrop (feat. Elizabeth Fraser)", { list: null, artist: "Massive Attack", duration: "" });
+  source.parentElement.appendChild(other);
+  env.dispatch("click", source.querySelector(".title a"));
+  render({ count: 1 });
+  env.advance(300);
+  // Minimised, back on the results, the second song is tapped while the first song's automix is still on its way.
+  env.location.href = searchURL;
+  env.dispatch("click", other.querySelector(".title a"));
+  render({ url: searchURL });
+  env.advance(300);
+  const swap = value => JSON.parse(JSON.stringify(value).replaceAll(angelID, otherID));
+  render({ url: angel.url.replace(angelID, otherID), chips: swap(angel.chips), edit: (row, i) => {
+    Object.assign(row, swap({ data: row.data, overlay: row.overlay }));
+    if (i === 0) Object.assign(row, { title: "Teardrop (feat. Elizabeth Fraser)", duration: "5:31" },
+      { data: { ...row.data, title: { runs: [{ text: "Teardrop (feat. Elizabeth Fraser)" }] }, lengthText: { runs: [{ text: "5:31" }] } } });
+  } });
+  env.advance(7000);
+  const sent = selectionsOf(env);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].tracks[0].id, otherID);
+  assert.equal(sent[0].tracks.length, 50);
+  assert.equal(sent[0].context.collectionID, "RDAMVM" + otherID);
+  assert.equal(sent.some(x => x.tracks.some(t => t.id === angelID)), false);
+  // An album card's Play.
+  ({ env, source, render } = singleStartPage());
+  nativeState(env, stopped);
+  const card = element("ytmusic-two-row-item-renderer", {}, [element("a", { href: "browse/MPREb_CA6gpEcQntH" }, [], "Mezzanine"),
+    element("ytmusic-play-button-renderer", { "aria-label": "Play Mezzanine" })]);
+  card.querySelector("a").click = () => {};
+  source.parentElement.appendChild(card);
+  env.dispatch("click", source.querySelector(".title a"));
+  env.advance(300);
+  env.dispatch("click", card.querySelector("ytmusic-play-button-renderer"));
+  render();
+  env.advance(7000);
+  assert.deepEqual(selectionsOf(env), []);
+});
+
+test("a page that goes away or reconnects ends the delayed start", () => {
+  for (const leave of [env => env.dispatch("pagehide", env.window), env => env.window.Multimusic.activate("next-document", { ...env.snapshot, clearRequests: 0 })]) {
+    const { env, source, render } = singleStartPage();
+    nativeState(env, stopped);
+    env.dispatch("click", source.querySelector(".title a"));
+    env.advance(500);
+    leave(env);
+    render();
+    env.advance(7000);
+    assert.deepEqual(selectionsOf(env), []);
+  }
+});
+
+test("only waited selections carry the Clear count seen at their tap", () => {
+  const { env, source, render } = singleStartPage({ autoplay: "false" });
+  nativeState(env, { ...stopped, clearRequests: 4 });
+  env.dispatch("click", source.querySelector(".title a"));
+  assert.equal("clearRequestsAtTap" in selectionsOf(env)[0], false);
+  const waited = singleStartPage();
+  nativeState(waited.env, { ...stopped, clearRequests: 4 });
+  waited.env.dispatch("click", waited.source.querySelector(".title a"));
+  waited.env.advance(2100);
+  assert.equal(selectionsOf(waited.env)[0].clearRequestsAtTap, 4);
+});
+
+// After a one-song start, Music asks for what follows that song, and its Next on that song falls through to the page.
+function fallbackStart() {
+  const page = singleStartPage();
+  const { env, source, render } = page;
+  nativeState(env, stopped);
+  env.dispatch("click", source.querySelector(".title a"));
+  render({ count: 1 });
+  env.advance(6100);
+  const [fallback] = selectionsOf(env);
+  env.window.Multimusic.receiveAck({ token: "current-document", commandId: fallback.commandId, status: "completed" });
+  const playing = { sourceID: angelID, sourceBatch: fallback.commandId, sourceOffset: 0, title: "Angel", artist: "Massive Attack",
+    state: "playing", position: 20, duration: 380, synchronized: true };
+  return { ...page, fallback, playing };
+}
+const pressNext = env => {
+  env.dispatch("click", env.next.querySelector("button"));
+  return env.messages.filter(x => x.type === "command" && x.command === "next").at(-1);
+};
+const reject = (env, command, reason) =>
+  env.window.Multimusic.receiveAck({ token: "current-document", commandId: command.commandId, status: "rejected", reason });
+
+test("a one-song fallback names the song's automix and offers it to Music once YouTube shows it", () => {
+  const { env, render, fallback, playing } = fallbackStart();
+  assert.deepEqual(fallback.tracks.map(t => t.id), [angelID]);
+  assert.deepEqual(fallback.context, { provider: "youtubeMusic", kind: "radio", selectedSourceID: angelID, selectedOrdinal: 0, collectionID: "RDAMVM" + angelID });
+  const ask = { ...playing, continueAfter: angelID, continuationBatch: fallback.commandId };
+  nativeState(env, ask);
+  assert.equal(env.messages.some(x => x.type === "continuation"), false, "nothing to offer before YouTube shows the automix");
+  const rows = render();
+  nativeState(env, ask);
+  const offers = env.messages.filter(x => x.type === "continuation");
+  assert.equal(offers.length, 1);
+  assert.equal(offers[0].afterSourceID, angelID);
+  assert.equal(offers[0].continuationBatch, fallback.commandId);
+  assert.deepEqual(offers[0].tracks.map(t => t.id), rows.slice(1, 51).map(row => row.data.videoId));
+  assert.deepEqual(offers[0].context, { ...fallback.context, selectedSourceID: rows[1].data.videoId, selectedOrdinal: 1 });
+});
+
+test("the late automix is not offered once the song's page has gone or Autoplay is off", () => {
+  for (const change of ["navigate", "autoplay"]) {
+    const { env, render, toggle, fallback, playing } = fallbackStart();
+    render();
+    if (change === "navigate") env.location.href = "https://music.youtube.com/search?q=angel";
+    else toggle.setAttribute("aria-pressed", "false");
+    nativeState(env, { ...playing, continueAfter: angelID, continuationBatch: fallback.commandId });
+    assert.equal(env.messages.some(x => x.type === "continuation"), false, change);
+  }
+});
+
+test("Next on the last song Music has continues with the page's Up next", () => {
+  const { env, render, playing } = fallbackStart();
+  const rows = render();
+  nativeState(env, playing);
+  reject(env, pressNext(env), "nativeNoChange");
+  const [, next] = selectionsOf(env);
+  assert.deepEqual(next.tracks.map(t => t.id), rows.slice(1, 51).map(row => row.data.videoId));
+  assert.equal(next.context.kind, "radio");
+  assert.equal(next.context.selectedSourceID, rows[1].data.videoId);
+  assert.equal(next.clearRequestsAtTap, 0);
+  assert.equal(env.messages.some(x => x.status === "nativeNoChange"), false);
+});
+
+test("Next without a loaded Up next lets YouTube take its next step and follows it", () => {
+  const { env, render, playing } = fallbackStart();
+  nativeState(env, playing);
+  let pressed = 0;
+  env.next.querySelector("button").click = () => { pressed++; };
+  reject(env, pressNext(env), "nativeNoChange");
+  assert.equal(pressed, 1);
+  assert.equal(selectionsOf(env).length, 1);
+  env.advance(500);
+  const rows = render({ url: `https://music.youtube.com/watch?v=${angel.rows[1].data.videoId}&list=RDAMVM${angelID}` });
+  env.advance(100);
+  const [, next] = selectionsOf(env);
+  assert.equal(next.tracks[0].id, rows[1].data.videoId);
+  assert.equal(next.context.collectionID, "RDAMVM" + angelID);
+  assert.equal(next.clearRequestsAtTap, 0);
+});
+
+test("Clear, a newer tap or no next song from YouTube ends Next's follow", () => {
+  for (const ending of ["clear", "tap", "timeout"]) {
+    const { env, source, render, playing } = fallbackStart();
+    nativeState(env, playing);
+    env.next.querySelector("button").click = () => {};
+    reject(env, pressNext(env), "nativeNoChange");
+    if (ending === "clear") nativeState(env, { ...playing, clearRequests: 1 });
+    if (ending === "tap") env.dispatch("click", source.querySelector(".title a"));
+    env.advance(ending === "timeout" ? 6100 : 500);
+    if (ending !== "timeout") render({ url: `https://music.youtube.com/watch?v=${angel.rows[1].data.videoId}&list=RDAMVM${angelID}` });
+    env.advance(100);
+    assert.equal(selectionsOf(env).some(x => x.tracks[0].id === angel.rows[1].data.videoId), false, ending);
+    if (ending === "timeout") assert.equal(env.messages.filter(x => x.type === "status").at(-1).status, "nativeNoChange");
+  }
+});
+
+test("Next before the last song, or on a song the page did not deliver, keeps native's answer", () => {
+  const { env, source, render } = singleStartPage();
+  nativeState(env, stopped);
+  env.dispatch("click", source.querySelector(".title a"));
+  const rows = render();
+  env.advance(100);
+  const [selection] = selectionsOf(env);
+  for (const [offset, id, batch] of [[3, rows[3].data.videoId, selection.commandId], [0, "AAAAAAAAAAA", "other-batch"]]) {
+    nativeState(env, { sourceID: id, sourceBatch: batch, sourceOffset: offset, title: "Song", artist: "Artist", state: "playing", position: 10, duration: 200, synchronized: true });
+    reject(env, pressNext(env), "nativeNoChange");
+    assert.equal(env.messages.filter(x => x.type === "status").at(-1).status, "nativeNoChange");
+    assert.equal(selectionsOf(env).length, 1);
+  }
+});
+
+
+test("Next does not let YouTube step on from a different song than Music's", () => {
+  const { env, playing } = fallbackStart();
+  env.location.href = "https://music.youtube.com/watch?v=AAAAAAAAAAA";
+  nativeState(env, playing);
+  let pressed = 0;
+  env.next.querySelector("button").click = () => { pressed++; };
+  reject(env, pressNext(env), "nativeNoChange");
+  assert.equal(pressed, 0);
+  assert.equal(env.messages.filter(x => x.type === "status").at(-1).status, "nativeNoChange");
+});
+
+test("Next's follow takes the page's Up next when it loads before YouTube moves", () => {
+  const { env, render, playing } = fallbackStart();
+  nativeState(env, playing);
+  env.next.querySelector("button").click = () => {};
+  reject(env, pressNext(env), "nativeNoChange");
+  env.advance(1500);
+  const rows = render();
+  env.advance(100);
+  const [, next] = selectionsOf(env);
+  assert.deepEqual(next.tracks.map(t => t.id), rows.slice(1, 51).map(row => row.data.videoId));
+  assert.equal(next.clearRequestsAtTap, 0);
+});
+
+test("a newer song tap still waiting for YouTube wins over an older Next reply", () => {
+  const { env, source, render, playing } = fallbackStart();
+  const rows = render();
+  const other = source.parentElement.appendChild(song("BBBBBBBBBBB", "Other song", { list: null, artist: "Other artist", duration: "" }));
+  nativeState(env, playing);
+  const next = pressNext(env);
+  env.dispatch("click", other.querySelector(".title a"));
+  // The old reply lands while B's page is still opening, with Angel's page current.
+  reject(env, next, "nativeNoChange");
+  env.location.href = "https://music.youtube.com/watch?v=BBBBBBBBBBB";
+  env.advance(6200);
+  const sent = selectionsOf(env);
+  assert.equal(sent.some(x => x.tracks[0].id === rows[1].data.videoId), false, "the older Next must not follow Angel's Up next");
+  assert.equal(sent.at(-1).tracks[0].id, "BBBBBBBBBBB");
+});
+
+test("a Next reply arriving after Clear neither presses YouTube's Next nor starts a song", () => {
+  const { env, playing } = fallbackStart();
+  nativeState(env, playing);
+  let pressed = 0;
+  env.next.querySelector("button").click = () => { pressed++; };
+  const next = pressNext(env);
+  nativeState(env, { ...playing, clearRequests: 1 });
+  reject(env, next, "nativeNoChange");
+  env.advance(6200);
+  assert.equal(pressed, 0);
+  assert.equal(selectionsOf(env).length, 1);
+});
+
+test("a page that changes to another mix during Next's follow is not taken as its result", () => {
+  const { env, render, playing } = fallbackStart();
+  nativeState(env, playing);
+  env.next.querySelector("button").click = () => {};
+  reject(env, pressNext(env), "nativeNoChange");
+  const other = "RDAMVMzzzzzzzzzzz";
+  const rows = render({ url: `https://music.youtube.com/watch?v=${angel.rows[1].data.videoId}&list=${other}`,
+    chips: [{ title: "All", selected: true, list: other }],
+    edit: source => {
+      if (source.data.navigationEndpoint.watchEndpoint.playlistId) source.data.navigationEndpoint.watchEndpoint.playlistId = other;
+      if (source.overlay?.playNavigationEndpoint?.watchEndpoint?.playlistId) source.overlay.playNavigationEndpoint.watchEndpoint.playlistId = other;
+    } });
+  env.advance(200);
+  assert.equal(selectionsOf(env).some(x => x.tracks[0].id === rows[1].data.videoId), false);
+  assert.equal(env.messages.filter(x => x.type === "status").at(-1).status, "nativeNoChange");
+});
+
+test("Next follows from Music's own row when the same song appears twice in Up next", () => {
+  const { env, source, render } = singleStartPage();
+  nativeState(env, stopped);
+  env.dispatch("click", source.querySelector(".title a"));
+  const rows = render({ edit: (row, index) => {
+    if (index === 49) Object.assign(row, { ...structuredClone(angel.rows[2]), section: row.section });
+  } });
+  env.advance(100);
+  const [selection] = selectionsOf(env);
+  assert.equal(selection.tracks[49].id, rows[2].data.videoId);
+  nativeState(env, { sourceID: rows[2].data.videoId, sourceBatch: selection.commandId, sourceOffset: 49, title: "Song", artist: "Artist",
+    state: "playing", position: 10, duration: 200, synchronized: true });
+  reject(env, pressNext(env), "nativeNoChange");
+  const [, next] = selectionsOf(env);
+  assert.equal(next.tracks[0].id, rows[50].data.videoId);
+});
+
+test("an older Next reply does not follow into another filter of the same mix", () => {
+  const discover = "RDATiXv" + angelID;
+  const chips = selected => [{ title: "All", selected: selected === "all", list: "RDAMVM" + angelID },
+    { title: "Discover", selected: selected === "discover", list: discover }];
+  const inDiscover = source => {
+    if (!source.data.navigationEndpoint.watchEndpoint.playlistId) return;
+    source.data.navigationEndpoint.watchEndpoint.playlistId = discover;
+    source.overlay.playNavigationEndpoint.watchEndpoint.playlistId = discover;
+  };
+  for (const change of ["tap All", "All without a tap", "more Discover"]) {
+    const { env, source, queue, render } = singleStartPage();
+    nativeState(env, stopped);
+    env.dispatch("click", source.querySelector(".title a"));
+    render({ count: 21, chips: chips("discover"), edit: inDiscover });
+    env.advance(100);
+    const [selection] = selectionsOf(env);
+    assert.equal(selection.tracks.length, 21);
+    assert.equal(selection.context.collectionID, discover);
+    const last = selection.tracks.at(-1).id;
+    nativeState(env, { sourceID: last, sourceBatch: selection.commandId, sourceOffset: 20, title: "Song", artist: "Artist",
+      state: "playing", position: 10, duration: 200, synchronized: true });
+    const next = pressNext(env);
+    if (change === "tap All") {
+      const all = [...queue.querySelectorAll("ytmusic-chip-cloud-chip-renderer")].find(chip => chip.textContent === "All");
+      env.dispatch("click", all.querySelector("button"));
+    }
+    // All lists the same song, with other songs after it.
+    if (change === "more Discover") render({ count: 30, chips: chips("discover"), edit: inDiscover });
+    else render({ chips: chips("all") });
+    reject(env, next, "nativeNoChange");
+    env.advance(6200);
+    const sent = selectionsOf(env).slice(1);
+    if (change === "more Discover") {
+      assert.equal(sent.length, 1, change);
+      assert.equal(sent[0].context.collectionID, discover);
+      assert.equal(sent[0].tracks[0].id, angel.rows[21].data.videoId);
+    } else assert.equal(sent.length, 0, change);
+  }
+});
+
+test("a reused row that now shows another song does not give Music's position", () => {
+  const { env, source, render } = singleStartPage();
+  nativeState(env, stopped);
+  env.dispatch("click", source.querySelector(".title a"));
+  const rows = render();
+  env.advance(100);
+  const [selection] = selectionsOf(env);
+  const showAs = (row, captured) => {
+    row.data = structuredClone(captured.data);
+    row.querySelector("#play-button").data = structuredClone(captured.overlay);
+    for (const [selector, value] of [[".song-title", captured.title], [".byline", captured.byline], [".duration", captured.duration]]) {
+      const node = row.querySelector(selector);
+      node.textContent = value;
+      node.setAttribute("title", value);
+    }
+  };
+  // YouTube reuses Music's row for another song and shows Music's song two rows earlier.
+  showAs(rows[47], angel.rows[49]);
+  showAs(rows[49], angel.rows[50]);
+  nativeState(env, { sourceID: angel.rows[49].data.videoId, sourceBatch: selection.commandId, sourceOffset: 49, title: "Song", artist: "Artist",
+    state: "playing", position: 10, duration: 200, synchronized: true });
+  reject(env, pressNext(env), "nativeNoChange");
+  const [, next] = selectionsOf(env);
+  assert.equal(next.tracks[0].id, angel.rows[48].data.videoId);
+});
+
+// Build 74: a search song started from the top card's Play, its thumbnail or a song row, against Up next as captured
+// from the live page. Signed in, YouTube wraps every Up next row with its hidden Song/Video counterpart.
+const searched = JSON.parse(readFileSync(new URL("../Fixtures/YouTube/search-single-start.json", import.meta.url)));
+const searchedID = searched.rows[0].data.videoId;
+const twin = id => id.slice(0, 10) + (id[10] === "A" ? "B" : "A");
+
+function searchStartPage() {
+  const env = start();
+  env.Event = Event;
+  vm.runInNewContext(radioScript, env);
+  const searchURL = "https://music.youtube.com" + searched.source.page;
+  env.location.href = searchURL;
+  const row = song(searchedID, searched.source.title, { list: null, artist: searched.source.artist, duration: "" });
+  row.appendChild(element("ytmusic-play-button-renderer", { "aria-label": searched.source.overlayLabel }));
+  const artist = element("a", { href: searched.source.artistHref }, [], searched.source.artist);
+  const subtitle = element("yt-formatted-string", { class: "subtitle" }, [element("span", {}, [], searched.source.cardSubtitle[0]), artist,
+    element("span", {}, [], searched.source.cardSubtitle[2])]);
+  const button = element("button", { class: "ytSpecButtonShapeNextHost", "aria-label": "Play" }, [element("span", {}, [], "Play")]);
+  const actions = element("div", { id: "actions", class: "actions-container style-scope ytmusic-card-shelf-renderer" },
+    [element("yt-button-renderer", { class: "style-scope ytmusic-card-shelf-renderer" }, [element("yt-button-shape", {}, [button])])]);
+  const overlay = element("ytmusic-play-button-renderer", { "aria-label": searched.source.overlayLabel });
+  const card = element("ytmusic-card-shelf-renderer", {}, [element("div", { class: "main-card-container style-scope ytmusic-card-shelf-renderer" }, [
+    overlay, element("yt-formatted-string", { class: "title" }, [element("a", { href: searched.source.href }, [], searched.source.title)]),
+    element("div", { class: "subtitle-container" }, [subtitle]), actions])]);
+  env.document.body.appendChild(element(searched.source.container, {}, [card, element("ytmusic-shelf-renderer", {}, [row])]));
+  const queue = element("ytmusic-player-queue");
+  const toggle = element("tp-yt-paper-toggle-button", { id: "automix", "aria-pressed": searched.autoplay });
+  const page = env.document.body.appendChild(element("ytmusic-player-page", {}, [toggle, element("ytmusic-tab-renderer", {}, [queue])]));
+  // YouTube's player object, in the page world: the song it plays whatever address the page shows.
+  const player = env.document.body.appendChild(element("div", { id: "movie_player" }));
+  let playing = null;
+  player.getVideoData = () => ({ video_id: playing });
+  player.getPlaylistId = () => null;
+  const targets = { card: button, overlay, row: row.querySelector(".title a"), rowOverlay: row.querySelector("ytmusic-play-button-renderer") };
+  // YouTube opens the song's page, unless it keeps the player minimised and returns to a search address.
+  function open({ url = searched.url, id = searchedID } = {}) { env.location.href = url; playing = id; }
+  function render({ count = searched.rows.length, wrapped = false, url = searched.url, id = searchedID, edit = () => {} } = {}) {
+    open({ url, id });
+    queue.textContent = "";
+    const contents = queue.appendChild(element("div", { id: "contents" }));
+    const automix = queue.appendChild(element("div", { id: "automix-contents" }));
+    const item = (source, hidden) => {
+      const queued = radioQueueRow(source.data.videoId, source.title, source.byline, source.duration, { play: true, src: source.image });
+      queued.data = source.data;
+      queued.querySelector("#play-button").data = source.overlay;
+      queued.dispatchEvent = event => env.dispatch(event.type, queued, { target: queued });
+      return queued;
+    };
+    const rows = searched.rows.slice(0, count).map((captured, index) => {
+      const source = structuredClone(captured);
+      edit(source, index);
+      const shown = item(source);
+      const parent = source.section === "contents" ? contents : automix;
+      if (!wrapped) { parent.appendChild(shown); return shown; }
+      const other = JSON.parse(JSON.stringify(source).split(source.data.videoId).join(twin(source.data.videoId)));
+      parent.appendChild(element("ytmusic-playlist-panel-video-wrapper-renderer", {}, [
+        element("div", { id: "primary-renderer" }, [shown]), element("div", { id: "counterpart-renderer", hidden: "" }, [item(other)])]));
+      return shown;
+    });
+    for (const chip of searched.chips.slice(0, 3)) {
+      const node = queue.appendChild(element("ytmusic-chip-cloud-chip-renderer", {}, [element("button", { role: "tab", "aria-selected": String(chip.selected) }, [], chip.title)]));
+      node.data = { isSelected: chip.selected, navigationEndpoint: { queueUpdateCommand: { fetchContentsCommand: { watchEndpoint: { playlistId: chip.list } } } } };
+    }
+    return rows;
+  }
+  return { env, searchURL, targets, page, queue, toggle, open, render };
+}
+const expectedUpNext = count => searched.rows.slice(0, count).map(r => r.data.videoId);
+
+test("a search song started from the card's Play, its thumbnail or a song row sends YouTube's Up next, with or without Song/Video wrappers", () => {
+  for (const target of ["card", "overlay", "row", "rowOverlay"]) for (const wrapped of [false, true]) {
+    const { env, targets, render } = searchStartPage();
+    nativeState(env, stopped);
+    assert.equal(env.dispatch("click", targets[target]).prevented, false, `${target}: YouTube keeps the tap`);
+    env.advance(400);
+    assert.deepEqual(selectionsOf(env), []);
+    const rows = render({ wrapped });
+    env.advance(100);
+    const [selection, ...extra] = selectionsOf(env);
+    assert.deepEqual(extra, [], `${target} ${wrapped}`);
+    assert.deepEqual(selection.tracks.map(t => t.id), expectedUpNext(50), `${target} ${wrapped}`);
+    assert.deepEqual(selection.tracks[0], { id: searchedID, title: searched.source.title, artist: "Charli xcx", duration: 343 });
+    assert.deepEqual(selection.context, { provider: "youtubeMusic", kind: "radio", selectedSourceID: searchedID, selectedOrdinal: 0, collectionID: "RDAMVM" + searchedID });
+    assert.equal(selection.pageURL, searched.url);
+    assert.equal(selection.clearRequestsAtTap, 0);
+    // The 51st row follows as the continuation, never a hidden counterpart.
+    env.window.Multimusic.applySnapshot({ ...env.snapshot, continueAfter: selection.tracks.at(-1).id, continuationBatch: selection.commandId });
+    assert.deepEqual(env.messages.filter(x => x.type === "continuation").map(x => x.tracks.map(t => t.id)), [[rows[50].data.videoId]]);
+  }
+});
+
+test("a search song YouTube plays from the minimised player, while the address returns to search, still starts with its Up next", () => {
+  for (const back of ["same", "another"]) for (const wrapped of [false, true]) {
+    const { env, searchURL, targets, open, render } = searchStartPage();
+    nativeState(env, stopped);
+    env.dispatch("click", targets.card);
+    open();
+    env.advance(250);
+    const url = back === "same" ? searchURL : "https://music.youtube.com/search?q=no+one+lasts+forever+charli+xcx+live";
+    render({ url, id: searchedID, count: 1, wrapped });
+    env.advance(1500);
+    assert.deepEqual(selectionsOf(env), [], "waits for Up next");
+    render({ url, id: searchedID, wrapped });
+    env.advance(100);
+    const [selection] = selectionsOf(env);
+    assert.deepEqual(selection?.tracks.map(t => t.id), expectedUpNext(50), `${back} ${wrapped}`);
+    assert.equal(selection.pageURL, url);
+    assert.equal(selection.context.collectionID, "RDAMVM" + searchedID);
+  }
+});
+
+test("a minimised player playing another song, or nothing, ends the search start without a selection", () => {
+  for (const id of ["ozXlmYzF3JM", null]) {
+    const { env, targets, render } = searchStartPage();
+    nativeState(env, stopped);
+    env.dispatch("click", targets.card);
+    const rows = render({ url: "https://music.youtube.com/", id });
+    if (id) assert.equal(rows.length, 51);
+    env.advance(7000);
+    assert.deepEqual(selectionsOf(env), [], String(id));
+  }
+});
+
+test("Up next present, late or empty: the start waits for it within 6 s and otherwise sends the song alone, naming its Autoplay", () => {
+  for (const wrapped of [false, true]) {
+    // Late: YouTube shows the song at once and its Autoplay after 4 s.
+    let { env, targets, render, open } = searchStartPage();
+    nativeState(env, stopped);
+    env.dispatch("click", targets.row);
+    open(); render({ count: 1, wrapped });
+    env.advance(4000);
+    assert.deepEqual(selectionsOf(env), []);
+    render({ wrapped });
+    env.advance(100);
+    assert.deepEqual(selectionsOf(env).map(s => s.tracks.length), [50], `late ${wrapped}`);
+    // Empty: only the song itself.
+    ({ env, targets, render, open } = searchStartPage());
+    nativeState(env, stopped);
+    env.dispatch("click", targets.row);
+    open(); render({ count: 1, wrapped });
+    env.advance(5900);
+    assert.deepEqual(selectionsOf(env), []);
+    env.advance(200);
+    const [alone] = selectionsOf(env);
+    assert.deepEqual(alone.tracks.map(t => t.id), [searchedID]);
+    assert.deepEqual(alone.context, { provider: "youtubeMusic", kind: "radio", selectedSourceID: searchedID, selectedOrdinal: 0, collectionID: "RDAMVM" + searchedID });
+  }
+});
+
+test("after a one-song start, the late Autoplay and Next's follow never use a hidden Song/Video counterpart", () => {
+  for (const step of ["continuation", "next"]) {
+    const { env, targets, render, open } = searchStartPage();
+    nativeState(env, stopped);
+    env.dispatch("click", targets.row);
+    open(); render({ count: 1, wrapped: true });
+    env.advance(6100);
+    const [alone] = selectionsOf(env);
+    env.window.Multimusic.receiveAck({ token: "current-document", commandId: alone.commandId, status: "completed" });
+    const playing = { sourceID: searchedID, sourceBatch: alone.commandId, sourceOffset: 0, title: searched.source.title, artist: "Charli xcx",
+      state: "playing", position: 20, duration: 343, synchronized: true };
+    render({ wrapped: true });
+    if (step === "continuation") {
+      nativeState(env, { ...playing, continueAfter: searchedID, continuationBatch: alone.commandId });
+      const offers = env.messages.filter(x => x.type === "continuation");
+      assert.deepEqual(offers.map(x => x.tracks.map(t => t.id)), [expectedUpNext(51).slice(1)]);
+    } else {
+      nativeState(env, playing);
+      reject(env, pressNext(env), "nativeNoChange");
+      const [, next] = selectionsOf(env);
+      assert.deepEqual(next?.tracks.map(t => t.id), expectedUpNext(51).slice(1));
+      assert.equal(next.clearRequestsAtTap, 0);
+    }
+  }
+});
+
+test("Clear during a search start's wait still leaves nothing to start, from the song's page or the minimised player", () => {
+  for (const minimised of [false, true]) {
+    const { env, searchURL, targets, render } = searchStartPage();
+    nativeState(env, stopped);
+    env.dispatch("click", targets.card);
+    render(minimised ? { url: searchURL, id: searchedID, count: 1, wrapped: true } : { count: 1, wrapped: true });
+    env.advance(1000);
+    nativeState(env, { ...stopped, clearRequests: 1 });
+    render(minimised ? { url: searchURL, wrapped: true } : { wrapped: true });
+    env.advance(8000);
+    assert.deepEqual(selectionsOf(env), [], String(minimised));
+  }
 });

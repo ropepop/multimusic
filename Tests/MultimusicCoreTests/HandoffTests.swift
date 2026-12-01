@@ -23,4 +23,24 @@ final class HandoffTests: XCTestCase {
             catalog: CatalogTrack(id: catalogID, title: "Catalog Song", artist: "Catalog Artist", duration: 201, isrc: "USABC1234567", isExplicit: true)
         )
     }
+
+    @MainActor
+    func testAWebsiteSelectionIsStaleAfterALaterClearResetOrNewerSelection() {
+        XCTAssertTrue(SelectionAdmission().admits(clears: 3), "an immediate selection carries no tap count")
+        XCTAssertTrue(SelectionAdmission(clearsAtTap: 3).admits(clears: 3))
+        XCTAssertFalse(SelectionAdmission(clearsAtTap: 2).admits(clears: 3), "Clear or Reset after the tap")
+        XCTAssertFalse(SelectionAdmission(clearsAtTap: 0).admits(clears: 1))
+        let latest = LatestSelection("A")
+        let first = SelectionAdmission(clearsAtTap: 0, isLatest: { latest.id == "A" })
+        XCTAssertTrue(first.admits(clears: 0))
+        latest.id = "B"
+        XCTAssertFalse(first.admits(clears: 0), "a newer selection arrived while this one waited")
+        XCTAssertFalse(SelectionAdmission(isLatest: { latest.id == "A" }).admits(clears: 0), "an immediate selection is superseded too")
+    }
+}
+
+@MainActor
+private final class LatestSelection {
+    var id: String
+    init(_ id: String) { self.id = id }
 }

@@ -8,6 +8,8 @@ import Foundation
 final class MusicSession: ObservableObject {
     typealias SeekTarget = PlaybackCheckpoint.SeekTarget
     @Published private(set) var snapshot = PlaybackSnapshot()
+    /// Clear and Reset requests, so a website selection still waiting from an earlier tap cannot start afterwards.
+    @Published private(set) var clearRequests = 0
     @Published private(set) var status = "Connect Apple Music to begin." {
         didSet { updateFooter() }
     }
@@ -36,11 +38,14 @@ final class MusicSession: ObservableObject {
     var seekTarget: SeekTarget? { snapshot.synchronized ? verifiedSeekTarget() : nil }
 
     private let player = MPMusicPlayerController.systemMusicPlayer
+    let browseWarmup = AlbumBrowseWarmup()
     private let resolver = CatalogResolver.shared
     private let store = PlaybackCheckpointStore()
     private let ownership = SharedPlaybackOwnership()
     private var sharedRecord: SharedPlaybackOwnership.Record?
     private var sharedBusy = false
+    private var interruptedRequest: UUID?
+    var resetRequestID: UUID? { interruptedRequest ?? sharedRecord?.operationID }
     private var nativeLease: SharedPlaybackOwnership.Lease?
     private var nativeMutationIssued = false
     private var nativeNeedsObservation = false
@@ -56,7 +61,28 @@ final class MusicSession: ObservableObject {
     private var observation: Task<Void, Never>?
     private var notificationTokens: [NSObjectProtocol] = []
     private var selection: Task<Void, Never>?
+    private struct Continuation {
+        let revision: UUID
+        let fence: UUID
+        let tracks: [SourceTrack]
+        let context: SourceContext
+        let commandID: String
+        let country: String
+        let sourceIsCurrent: @MainActor () -> Bool
+        var prepared: [MatchAssessment] = []
+    }
+    private struct ContinuationBoundary {
+        let offer: Continuation
+        let generation: UUID
+        let command: UInt64
+        let skipping: Bool
+        let userInitiated: Bool
+    }
+    private var heldContinuation: Continuation?
+    private var warming: Task<Void, Never>?
+    private var completedInForeground: (date: Date, command: UInt64)?
     private var resolutionFailure: (revision: UUID, kind: RetryClass)?
+    private var catalogWaitUntil: ContinuousClock.Instant?
     private var requestRetry: (attempt: Int, limit: Int)?
     private var automaticResume: Task<Void, Never>?
     private var resumeAttempt = 0
@@ -66,7 +92,7 @@ final class MusicSession: ObservableObject {
     }
     // Includes the real native callback, even after the caller's visible deadline.
     private var playerOperation: Task<Void, Never>?
-    private var nativeBusy = false
+    private var nativeBusy = false { willSet { if newValue { browseWarmup.cancelSpeculation() } } }
     private var firstSelection: Completion?
     private var commandTasks: [String: Task<PlaybackOutcome, Never>] = [:]
     private var commandFinished: [String: Date] = [:]
@@ -114,6 +140,7 @@ final class MusicSession: ObservableObject {
     private final class Completion {
         var result: PlaybackOutcome?
         var expired = false
+        var abandonedPreparation: PlaybackCheckpoint?
         private var waiters: [CheckedContinuation<PlaybackOutcome, Never>] = []
         func finish(_ value: PlaybackOutcome) {
             guard result == nil else { return }
@@ -162,11 +189,37 @@ final class MusicSession: ObservableObject {
         ])
     }
 
+    var canWarmBrowsedAlbum: Bool {
+        active && loaded && authorized && playbackEnabled && MusicAuthorization.currentStatus == .authorized &&
+            selection == nil && firstSelection == nil && !preparing && warming == nil && !nativeBusy && !sharedBusy &&
+            journal.pendingReplacement == nil && journal.clearPending != true
+    }
+
+    func browseAlbum(visit: UUID, read: @escaping @MainActor () async -> SourceContext?) {
+        browseWarmup.schedule(visit: visit, eligible: { [weak self] in self?.canWarmBrowsedAlbum == true },
+           read: read, storefront: { try await MusicDataRequest.currentCountryCode },
+           warm: { [resolver] album, country in try await resolver.warmAlbum(album, country: country) })
+    }
+
     @discardableResult
     func select(_ tracks: [SourceTrack], context: SourceContext? = nil, commandID: String? = nil) async -> PlaybackOutcome {
+        browseWarmup.select(context)
+        return await select(tracks, context: context, commandID: commandID, continuing: nil)
+    }
+
+    /// A website selection, admitted only if nothing has superseded it by the time it would replace Music's queue.
+    @discardableResult
+    func selectFromPage(_ tracks: [SourceTrack], context: SourceContext?, commandID: String,
+                        admission: SelectionAdmission) async -> PlaybackOutcome {
+        browseWarmup.select(context)
+        return await select(tracks, context: context, commandID: commandID, continuing: nil, admission: admission)
+    }
+
+    private func select(_ tracks: [SourceTrack], context: SourceContext?, commandID: String?,
+                        continuing boundary: ContinuationBoundary?, admission: SelectionAdmission? = nil) async -> PlaybackOutcome {
         let id = commandID ?? opaqueID(UUID())
         let batchRevision = UUID()
-        return await deduplicated(id) { [self] in
+        return await deduplicated(boundary == nil ? id : nil) { [self] in
             await ensureLoaded()
             func done(_ result: PlaybackOutcome) -> PlaybackOutcome {
                 var fields = ["phase": result.status == .completed ? "completed" : "rejected",
@@ -187,11 +240,20 @@ final class MusicSession: ObservableObject {
                 return result
             }
             TestDiagnostics.record("native.selection", fields: ["phase": "received", "trackCount": String(tracks.count), "commandId": id, "selectionId": opaqueID(batchRevision)])
+            // Every suspension since the page's message is behind this point, and nothing below suspends before
+            // the selection takes over. A Clear, Reset or newer page selection since the tap wins.
+            guard admission?.admits(clears: clearRequests) ?? true else { return done(outcome(.cancelled)) }
             guard active, playbackEnabled else { return done(outcome(.inactive)) }
             guard authorized, MusicAuthorization.currentStatus == .authorized else { return done(outcome(.unauthorized)) }
             guard valid(tracks), context.map({ $0.isValid && $0.provider == AppConfiguration.current.provider && $0.selectedSourceID == tracks.first?.id }) ?? true else {
                 status = "The website did not provide a usable song batch. Select a song again."
                 return done(outcome(.invalidSelection))
+            }
+            if let boundary {
+                guard generation == boundary.generation, heldContinuation?.commandID == boundary.offer.commandID,
+                      journal.pendingReplacement == nil, !nativeBusy, continuationReadingMatches(boundary) else {
+                    return done(outcome(.cancelled))
+                }
             }
             invalidateSelection()
             problem = nil
@@ -217,9 +279,87 @@ final class MusicSession: ObservableObject {
             firstSelection = completion
             do { try await persist() } catch { return done(storageFailure(error, completion: completion, generation: token)) }
             guard generation == token else { return done(outcome(.cancelled)) }
-            beginResolution(revision: token, base: 0)
+            beginResolution(revision: token, base: 0, continuing: boundary)
             return done(await completion.value())
         }
+    }
+
+    private var recentCompletion: Bool {
+        guard let completedInForeground else { return false }
+        return (0..<60).contains(Date().timeIntervalSince(completedInForeground.date))
+    }
+
+    private func requestedAnchor(_ current: PlaybackCheckpoint) -> String? {
+        guard active, playbackEnabled, authorized, !nativeBusy, !sharedBusy, problem == nil,
+              journal.pendingReplacement == nil, journal.clearPending != true, heldContinuation == nil,
+              sharedRecord?.ownerBundleID == AppConfiguration.current.bundleIdentifier,
+              sharedRecord?.queueRevision == current.revision, current.commandID != nil else { return nil }
+        if current.terminal == .completed, recentCompletion, sharedRecord?.state == .completed || ownsSharedQueue(current) {
+            return current.continuationAnchor(at: current.submittedCount)
+        }
+        guard let index = currentIndex() else { return nil }
+        return current.continuationAnchor(at: index)
+    }
+
+    func offerContinuation(after: String, batch: String, tracks: [SourceTrack], context: SourceContext, commandID: String,
+                           sourceIsCurrent: @escaping @MainActor () -> Bool) {
+        guard sourceIsCurrent(), active, playbackEnabled, authorized, problem == nil, journal.pendingReplacement == nil, journal.clearPending != true,
+              heldContinuation == nil, let current = journal.current, batch == current.commandID,
+              current.continuationAnchor(at: current.submittedCount - 1) == after,
+              sharedRecord?.queueRevision == current.revision, sharedRecord?.ownerBundleID == AppConfiguration.current.bundleIdentifier,
+              sharedRecord?.state == .active || sharedRecord?.state == .completed,
+              let old = current.context, old.provider == context.provider, old.kind == context.kind,
+              old.collectionID == context.collectionID, old.title == context.title, old.artist == context.artist, old.edition == context.edition,
+              let ordinal = context.selectedOrdinal, ordinal >= (old.selectedOrdinal ?? 0) + current.sources.count - (current.retryOf?.count ?? 0),
+              valid(tracks), context.isValid, context.selectedSourceID == tracks.first?.id,
+              let fence = sharedRecord?.fence else { return }
+        browseWarmup.cancel()
+        heldContinuation = Continuation(revision: current.revision, fence: fence, tracks: tracks, context: context, commandID: commandID, country: current.country, sourceIsCurrent: sourceIsCurrent)
+        if current.terminal == .active {
+            let prefix = Array(tracks.prefix(8)), country = current.country
+            warming = Task { [weak self, resolver] in
+                defer { if self?.heldContinuation?.commandID == commandID { self?.warming = nil } }
+                // Album decisions depend on the whole batch. Warm the edition and decide every row on the normal path.
+                if context.kind == .album {
+                    try? await resolver.warmAlbum(context, country: country)
+                    return
+                }
+                _ = try? await resolver.resolve(tracks: prefix, context: context, country: country, speculative: true) { [weak self] prepared in
+                    await self?.rememberPrepared(prepared, commandID: commandID)
+                }
+            }
+        }
+        updateFooter()
+        continueAfterCompletion()
+    }
+
+    private func rememberPrepared(_ prefix: [MatchAssessment], commandID: String) {
+        if heldContinuation?.commandID == commandID { heldContinuation?.prepared = prefix }
+    }
+
+    var canPlayContinuation: Bool {
+        guard active, authorized, playbackEnabled, !nativeBusy, !sharedBusy,
+              recentCompletion || !ownership.allowsAutomaticContinuation,
+              journal.pendingReplacement == nil, journal.current?.terminal == .completed,
+              let offer = heldContinuation, sharedRecord?.fence == offer.fence else { return false }
+        return continuationReadingMatches(.init(offer: offer, generation: generation, command: commandVersion,
+                                                skipping: false, userInitiated: true))
+    }
+
+    private func continuationReadingMatches(_ boundary: ContinuationBoundary) -> Bool {
+        guard boundary.offer.sourceIsCurrent(), commandVersion == boundary.command, let current = journal.current,
+              current.revision == boundary.offer.revision, current.continuationAnchor(at: current.submittedCount - 1) != nil else { return false }
+        let first = readNativePlayer(), second = readNativePlayer()
+        return first.agrees(with: second) && current.acceptsContinuationReading(second, skipping: boundary.skipping)
+    }
+
+    private func continueAfterCompletion() {
+        guard ownership.allowsAutomaticContinuation, active, !nativeBusy, journal.pendingReplacement == nil, journal.current?.terminal == .completed,
+              recentCompletion, completedInForeground?.command == commandVersion,
+              let offer = heldContinuation else { return }
+        let boundary = ContinuationBoundary(offer: offer, generation: generation, command: commandVersion, skipping: false, userInitiated: false)
+        guard continuationReadingMatches(boundary) else { return }
+        Task { _ = await select(offer.tracks, context: offer.context, commandID: offer.commandID, continuing: boundary) }
     }
 
     @discardableResult
@@ -279,6 +419,13 @@ final class MusicSession: ObservableObject {
                 journal.pendingReplacement?.intendedPlaying = true
                 do { try await persist() } catch { return storageFailure(error) }
                 return await observe(generation, seconds: 10, intent: intent) { self.currentIndex() != nil && self.nativeRawState == 1 }
+            }
+            if let offer = heldContinuation, let current = journal.current, journal.pendingReplacement == nil,
+               (command == .next && current.terminal == .active && currentIndex() == current.submittedCount - 1 ||
+                (command == .play || command == .next) && canPlayContinuation) {
+                let boundary = ContinuationBoundary(offer: offer, generation: generation, command: commandVersion,
+                    skipping: current.terminal == .active && command == .next, userInitiated: true)
+                return await select(offer.tracks, context: offer.context, commandID: offer.commandID, continuing: boundary)
             }
             if case .play = command, currentIndex() == nil {
                 guard player.nowPlayingItem == nil || ((observingEnd || awaitingPlay) && ownedNativeIndex() != nil) else { return outcome(.foreignPlayback) }
@@ -358,30 +505,43 @@ final class MusicSession: ObservableObject {
     }
 
     @discardableResult
-    func clearQueue() async -> PlaybackOutcome {
+    func requestClear(resetting requestID: UUID? = nil) async -> PlaybackOutcome {
+        clearRequests &+= 1
+        return await clearQueue(resetting: requestID)
+    }
+
+    @discardableResult
+    func clearQueue(resetting requestID: UUID? = nil) async -> PlaybackOutcome {
         await deduplicated(nil, name: "clear") { [self] in
             await ensureLoaded()
             guard active, playbackEnabled else { return outcome(.inactive) }
+            var resetLease: SharedPlaybackOwnership.Lease?
+            if let requestID {
+                do {
+                    resetLease = try ownership.begin(operationID: UUID(), revision: journal.current?.revision ?? journal.pendingReplacement?.revision ?? generation,
+                        mode: .reset(requestID), userTakeover: true)
+                } catch SharedPlaybackOwnership.Failure.staleLease {
+                    status = "The Music request changed before Reset. Your saved queue was preserved."
+                    return outcome(.foreignPlayback)
+                } catch { return ownershipFailure(error) }
+            }
+            // Until the native writer takes the reservation, cancellation must release it here.
+            defer { if let resetLease { try? ownership.cancelBeforeMutation(resetLease) } }
             invalidateSelection()
             problem = nil
             noMatchUntil = nil
             intentVersion &+= 1
             desiredPlaying = false
             let token = generation
-            journal.clearOwners = [journal.current, journal.pendingReplacement].compactMap { $0.map(PlaybackQueueIdentity.init) }
-            journal.current = journal.current ?? journal.pendingReplacement
-            journal.pendingReplacement = nil
-            journal.clearPending = true
-            journal.clearRequestID = token
-            journal.current?.terminal = .cleared
-            journal.current?.intendedPlaying = false
+            if resetLease == nil { stageClear(token) }
             awaitingPlay = false
             starvedWhileActive = false
             preparing = false
-            // The shared Clear tombstone is also written before Music is touched.
+            // Reset keeps the old queue recoverable until its first native mutation.
             do { try await persist() }
             catch {
                 guard generation == token else { return outcome(.cancelled) }
+                if resetLease != nil { return storageFailure(error) }
                 do { try await store.remove(ifNotNewerThan: journal.sequence) }
                 catch {
                     status = "Music stopped; its saved state remains. Its old recovery state could not be invalidated."
@@ -391,8 +551,20 @@ final class MusicSession: ObservableObject {
             guard generation == token else { return outcome(.cancelled) }
             logQueue("clear_requested", count: 0)
             status = "Clearing Music’s queue…"
-            return await finishClear(token)
+            let reserved = resetLease
+            resetLease = nil
+            return await finishClear(token, reserved: reserved)
         }
+    }
+
+    private func stageClear(_ token: UUID) {
+        journal.clearOwners = [journal.current, journal.pendingReplacement].compactMap { $0.map(PlaybackQueueIdentity.init) }
+        journal.current = journal.current ?? journal.pendingReplacement
+        journal.pendingReplacement = nil
+        journal.clearPending = true
+        journal.clearRequestID = token
+        journal.current?.terminal = .cleared
+        journal.current?.intendedPlaying = false
     }
 
     func retryMatching() async {
@@ -526,6 +698,7 @@ final class MusicSession: ObservableObject {
     }
 
     func suspend() {
+        browseWarmup.cancel()
         guard active else { return }
         refresh()
         captureProgress(force: true)
@@ -541,9 +714,11 @@ final class MusicSession: ObservableObject {
         publishSnapshot(synchronized: false)
     }
 
-    private func beginResolution(revision batch: UUID, base: Int) {
+    private func beginResolution(revision batch: UUID, base: Int, continuing boundary: ContinuationBoundary? = nil) {
         guard selection == nil, active, playbackEnabled,
               let checkpoint = checkpoint(batch), (0..<checkpoint.sources.count).contains(base) else { return }
+        browseWarmup.cancelSpeculation()
+        catalogWaitUntil = nil
         requestRetry = nil
         selection = Task { [weak self] in
             guard let self else { return }
@@ -566,16 +741,22 @@ final class MusicSession: ObservableObject {
                 let context = self.context(checkpoint.context, for: remaining.first, base: checkpoint.retryOf?[base] ?? base)
                 searchStarted = Date()
                 self.stage("catalog_search", phase: "begin", batch: batch)
-                _ = try await self.resolver.resolve(tracks: remaining, context: context, country: checkpoint.country,
+                let prepared = boundary?.offer.country == checkpoint.country ? boundary?.offer.prepared ?? [] : []
+                _ = try await self.resolver.resolve(tracks: remaining, context: context, country: checkpoint.country, prepared: prepared,
                     onRetry: { [weak self] attempt, limit in
                         await self?.catalogRetry(attempt: attempt, limit: limit, token: token, batch: batch)
+                    }, onWait: { [weak self] deadline in
+                        await self?.catalogWait(deadline, token: token, batch: batch)
+                    }, needsPlayback: { [weak self] in
+                        await self?.starvedWhileActive == true
                     }, onProgress: { [weak self] prefix in
-                        await self?.accept(prefix, base: base, batch: batch, generation: token)
+                        await self?.accept(prefix, base: base, batch: batch, generation: token, continuing: boundary)
                     })
                 try self.requireCurrent(token)
                 if var finished = self.checkpoint(batch) {
                     finished.resolutionComplete = true
                     if self.starvedWhileActive, finished.entries.count == finished.submittedCount {
+                        self.completedInForeground = (Date(), self.commandVersion)
                         finished.terminal = .completed
                         finished.intendedPlaying = false
                         self.starvedWhileActive = false
@@ -605,6 +786,11 @@ final class MusicSession: ObservableObject {
                 self.stage("catalog_search", phase: "end", started: searchStarted, outcome: "cancelled", batch: batch)
             } catch {
                 guard self.generation == token else { return }
+                if boundary != nil, self.journal.pendingReplacement?.revision == batch,
+                   self.journal.pendingReplacement?.submittedCount == 0 {
+                    self.journal.pendingReplacement = nil
+                    self.persistLater()
+                }
                 self.resolutionFailure = (batch, RetryPolicy.classify(error))
                 self.status = "Matching paused. The prepared songs remain available. \(self.diagnosticCode(error))"
                 self.scheduleMatchingResume(batch: batch, token: token)
@@ -613,6 +799,7 @@ final class MusicSession: ObservableObject {
             }
             if self.generation == token {
                 self.selection = nil
+                self.catalogWaitUntil = nil
                 self.requestRetry = nil
                 self.preparing = false
                 self.refresh()
@@ -620,19 +807,25 @@ final class MusicSession: ObservableObject {
         }
     }
 
-    private func catalogRetry(attempt: Int, limit: Int, token: UUID, batch: UUID) {
+    private func catalogWait(_ deadline: ContinuousClock.Instant, token: UUID, batch: UUID) {
         guard isCurrent(token), checkpoint(batch) != nil else { return }
-        requestRetry = attempt > 0 ? (attempt, limit) : nil
-        if attempt > 0 { stage("catalog_search", phase: "retry", batch: batch) }
+        catalogWaitUntil = deadline
         updateFooter()
     }
 
-    private func finishClear(_ token: UUID, preserveForeign: Bool = false) async -> PlaybackOutcome {
-        let requestID = journal.clearRequestID ?? token
-        journal.clearRequestID = requestID
+    private func catalogRetry(attempt: Int, limit: Int, token: UUID, batch: UUID) {
+        guard isCurrent(token), checkpoint(batch) != nil else { return }
+        requestRetry = attempt > 1 ? (attempt, limit) : nil
+        if attempt > 1 { stage("catalog_search", phase: "retry", batch: batch) }
+        updateFooter()
+    }
+
+    private func finishClear(_ token: UUID, preserveForeign: Bool = false, reserved: SharedPlaybackOwnership.Lease? = nil) async -> PlaybackOutcome {
+        let requestID = reserved == nil ? (journal.clearRequestID ?? token) : token
+        if reserved == nil { journal.clearRequestID = requestID }
         return await serialized(token, mustRun: true, mode: .clear(takeover: !preserveForeign),
-                                revision: journal.current?.revision ?? token, userTakeover: !preserveForeign) { [self] ticket in
-            guard journal.clearPending == true, journal.clearRequestID == requestID else { return outcome(.cancelled) }
+                                revision: journal.current?.revision ?? token, userTakeover: !preserveForeign, reserved: reserved) { [self] ticket in
+            guard reserved != nil ? (active && !ticket.expired) : (journal.clearPending == true && journal.clearRequestID == requestID) else { return outcome(.cancelled) }
             let requestOwners = journal.clearOwners ?? journal.current.map { [PlaybackQueueIdentity($0)] } ?? []
             let matchesClearOwner: @MainActor () -> Bool = { [self] in
                 (!nativeItemPresent && nativeRawState == 0) || requestOwners.contains {
@@ -661,6 +854,11 @@ final class MusicSession: ObservableObject {
             do { try markNativeMutation() }
             catch { return ownershipFailure(error) }
             player.stop()
+            if reserved != nil {
+                stageClear(requestID)
+                do { try await persist() } catch { return storageFailure(error) }
+                guard generation == token else { return outcome(.cancelled) }
+            }
             let query = MPMediaQuery(filterPredicates: [
                 MPMediaPropertyPredicate(value: NSNumber(value: 0), forProperty: MPMediaItemPropertyPersistentID),
                 MPMediaPropertyPredicate(value: NSNumber(value: 1), forProperty: MPMediaItemPropertyPersistentID)
@@ -672,6 +870,7 @@ final class MusicSession: ObservableObject {
                 status = "The saved batch is cleared and Music has stopped. The empty queue request could not be safely formed."
                 return outcome(.nativeFailure)
             }
+            do { try markNativeMutation() } catch { return ownershipFailure(error) }
             player.setQueue(with: MPMusicPlayerMediaItemQueueDescriptor(query: query))
             let started = Date()
             let batch = journal.current?.revision ?? token
@@ -679,6 +878,8 @@ final class MusicSession: ObservableObject {
             var preparationError: Error?
             do { try await prepareNative() }
             catch { preparationError = error }
+            guard let lease = nativeLease else { return outcome(.foreignPlayback) }
+            do { try ownership.verifyWritable(lease) } catch { return ownershipFailure(error) }
             stage("prepare_queue", phase: "end", started: started,
                   outcome: preparationError == nil ? "success" : "error", batch: batch, error: preparationError)
             var fallbackError: Error?
@@ -694,14 +895,19 @@ final class MusicSession: ObservableObject {
                 do { try markNativeMutation(callbackOutstanding: true) }
                 catch { return ownershipFailure(error) }
                 musicKitPlayer.stop()
+                do { try markNativeMutation() } catch { return ownershipFailure(error) }
                 musicKitPlayer.queue = []
                 let fallbackStarted = Date()
                 stage("prepare_queue", phase: "begin", batch: batch)
+                do { try markNativeMutation(callbackOutstanding: true) } catch { return ownershipFailure(error) }
                 nativeCallbackOutstanding = true
                 do { try await musicKitPlayer.prepareToPlay() }
                 catch { fallbackError = error }
                 nativeCallbackOutstanding = false
-                if let lease = nativeLease { try? ownership.markNativeRequest(lease) }
+                do {
+                    try ownership.callbackReturned(lease)
+                    try ownership.verifyWritable(lease)
+                } catch { return ownershipFailure(error) }
                 stage("prepare_queue", phase: "end", started: fallbackStarted,
                       outcome: fallbackError == nil ? "success" : "error", batch: batch, error: fallbackError)
             }
@@ -756,14 +962,16 @@ final class MusicSession: ObservableObject {
         return nil
     }
 
-    private func accept(_ prefix: [MatchAssessment], base: Int, batch: UUID, generation token: UUID) async {
+    private func accept(_ prefix: [MatchAssessment], base: Int, batch: UUID, generation token: UUID,
+                        continuing boundary: ContinuationBoundary?) async {
         guard isCurrent(token), var checkpoint = checkpoint(batch), base >= 0,
+              (base..<(base + prefix.count)).contains(checkpoint.processedCount),
               base + prefix.count <= checkpoint.sources.count else { return }
+        catalogWaitUntil = nil
         requestRetry = nil
-        checkpoint.entries.removeAll { $0.sourceOrdinal >= base }
-        var reasons = checkpoint.skipReasons?.filter { $0.key < base } ?? [:]
-        for (offset, assessment) in prefix.enumerated() {
-            let ordinal = base + offset
+        var reasons = checkpoint.skipReasons ?? [:]
+        for ordinal in checkpoint.processedCount..<(base + prefix.count) {
+            let assessment = prefix[ordinal - base]
             if let decision = assessment.decision {
                 checkpoint.entries.append(PlaybackOccurrence(sourceOrdinal: ordinal, source: checkpoint.sources[ordinal], match: decision))
             } else if let reason = assessment.skipReason {
@@ -786,10 +994,16 @@ final class MusicSession: ObservableObject {
         checkpoint = latest
         guard !checkpoint.entries.isEmpty else { return }
         if journal.pendingReplacement?.revision == batch {
-            let result = await replace(checkpoint, start: 0, userTakeover: firstSelection != nil, token: token)
+            let result = await replace(checkpoint, start: 0, userTakeover: boundary == nil && firstSelection != nil, continuing: boundary, token: token)
             guard generation == token else { return }
             finishSelection(result)
-            if result.status == .rejected { selection?.cancel() }
+            if result.status == .rejected {
+                if boundary != nil, journal.pendingReplacement?.revision == batch, journal.pendingReplacement?.submittedCount == 0 {
+                    journal.pendingReplacement = nil
+                    persistLater()
+                }
+                selection?.cancel()
+            }
         } else if checkpoint.entries.count > checkpoint.submittedCount, checkpoint.pendingAppendEnd == nil {
             if starvedWhileActive {
                 guard !continuingSuffix else { return }
@@ -808,7 +1022,7 @@ final class MusicSession: ObservableObject {
 
     private func replace(_ checkpoint: PlaybackCheckpoint, start: Int, end: Int? = nil, requireEmpty: Bool = false,
                          ownedOnly: Bool = false, userTakeover: Bool = false,
-                         automaticCommandVersion: UInt64? = nil, token: UUID) async -> PlaybackOutcome {
+                         automaticCommandVersion: UInt64? = nil, continuing boundary: ContinuationBoundary? = nil, token: UUID) async -> PlaybackOutcome {
         guard checkpoint.entries.indices.contains(start) else { return outcome(.noMatch) }
         let requestedIntentVersion = intentVersion
         let mayReplaceAutomatically = { [self] in
@@ -829,10 +1043,13 @@ final class MusicSession: ObservableObject {
                   current.intendedPlaying, desiredPlaying != false, ownsSharedQueue(current) else { return false }
             return current.isSubmittedEndReset(catalogID: second.catalogID, nativeIndex: second.nativeIndex, position: second.position)
         }
-        return await serialized(token, mode: requireEmpty || ownedOnly ? .ownedMutation : .replacement,
+        let mode: SharedPlaybackOwnership.Mode = boundary.map { .continuation(revision: $0.offer.revision, fence: $0.offer.fence, userInitiated: $0.userInitiated) }
+            ?? (requireEmpty || ownedOnly ? .ownedMutation : .replacement)
+        return await serialized(token, mode: mode,
                                 revision: checkpoint.revision, userTakeover: userTakeover) { [self] ticket in
             defer { if generation == token { preparing = false } }
             guard checkpoint.entries.indices.contains(start) else { return outcome(.noMatch) }
+            if let boundary, !continuationReadingMatches(boundary) { return outcome(.foreignPlayback) }
             guard !requireEmpty || mayReplaceAutomatically() else { return outcome(.foreignPlayback) }
             guard !ownedOnly || mayContinueOwnedSuffix() else { return outcome(.foreignPlayback) }
             var candidate = checkpoint
@@ -859,7 +1076,8 @@ final class MusicSession: ObservableObject {
             journal.clearOwners = nil
             do { try await persist() } catch { return storageFailure(error, generation: token) }
             guard isCurrent(token), !ticket.expired else { return outcome(.cancelled) }
-            if (requireEmpty && !mayReplaceAutomatically()) || (ownedOnly && !mayContinueOwnedSuffix()) {
+            if (requireEmpty && !mayReplaceAutomatically()) || (ownedOnly && !mayContinueOwnedSuffix()) ||
+                boundary.map({ !continuationReadingMatches($0) }) == true {
                 journal.pendingReplacement = nil
                 try? await persist()
                 return outcome(.foreignPlayback)
@@ -869,18 +1087,35 @@ final class MusicSession: ObservableObject {
             catch { return ownershipFailure(error) }
             if requireEmpty { recoveryAttempted = true }
             player.setQueue(with: MPMusicPlayerStoreQueueDescriptor(storeIDs: candidate.entries[start..<candidate.submittedCount].map { $0.match.track.id }))
+            do { try markNativeMutation() } catch { return ownershipFailure(error) }
             player.repeatMode = .none
+            do { try markNativeMutation() } catch { return ownershipFailure(error) }
             player.shuffleMode = .off
             preparing = true
             status = "Preparing Music…"
+            var sentTransport = false
+            defer {
+                if boundary != nil && !sentTransport {
+                    ticket.abandonedPreparation = candidate
+                }
+            }
+            @MainActor func canFinishPreparation() -> Bool {
+                guard let boundary else { return true }
+                return boundary.offer.sourceIsCurrent() && commandVersion == boundary.command &&
+                    journal.pendingReplacement?.revision == candidate.revision && isCurrent(token) && !ticket.expired
+            }
             let started = Date()
             stage("prepare_queue", phase: "begin", batch: candidate.revision)
             do {
                 // At most one retry, only after the previous native callback actually returns.
                 for attempt in 0...1 {
                     do { try await prepareNative(); break }
-                    catch { guard attempt == 0, isCurrent(token), !ticket.expired else { throw error } }
+                    catch {
+                        guard canFinishPreparation() else { return outcome(.cancelled) }
+                        guard attempt == 0, isCurrent(token), !ticket.expired else { throw error }
+                    }
                 }
+                guard canFinishPreparation() else { return outcome(.cancelled) }
                 try requireCurrent(token)
                 guard !ticket.expired else { return outcome(.timedOut) }
                 guard let latest = journal.pendingReplacement, latest.revision == candidate.revision else { return outcome(.cancelled) }
@@ -905,6 +1140,7 @@ final class MusicSession: ObservableObject {
                     status = "The saved prefix may have ended. Tap Play or Restore to continue."
                     return outcome(.awaitingNext)
                 }
+                guard canFinishPreparation() else { return outcome(.cancelled) }
                 candidate.intendedPlaying = journal.pendingReplacement?.intendedPlaying ?? false
                 if candidate.position > 0 {
                     try markNativeMutation()
@@ -913,6 +1149,7 @@ final class MusicSession: ObservableObject {
                 let playbackStarted = Date()
                 if candidate.intendedPlaying { stage("play_queue", phase: "begin", batch: candidate.revision) }
                 try markNativeMutation(observationRequired: true)
+                sentTransport = true
                 if candidate.intendedPlaying { player.play() } else { player.pause() }
                 let expected = candidate
                 let result = await observe(token, ticket: ticket) {
@@ -924,7 +1161,8 @@ final class MusicSession: ObservableObject {
                     stage("play_queue", phase: "end", started: playbackStarted,
                           outcome: result.status == .completed ? "success" : "error", batch: candidate.revision)
                 }
-                guard result.status == .completed, !ticket.expired, isCurrent(token) else { return result }
+                guard result.status == .completed else { return result }
+                guard !ticket.expired, isCurrent(token) else { return outcome(.cancelled) }
                 if let latest = journal.pendingReplacement, latest.revision == candidate.revision {
                     candidate.intendedPlaying = latest.intendedPlaying
                     candidate.entries = latest.entries
@@ -966,15 +1204,22 @@ final class MusicSession: ObservableObject {
     private func appendTail(batch: UUID, token: UUID) async -> PlaybackOutcome {
         let result = await serialized(token) { [self] ticket in
             guard var checkpoint = journal.current, checkpoint.revision == batch,
-                  checkpoint.pendingAppendEnd == nil, let index = currentIndex(),
+                  checkpoint.pendingAppendEnd == nil, currentIndex() != nil,
                   checkpoint.entries.count > checkpoint.submittedCount else { return outcome(.unmappedQueue) }
             let end = checkpoint.entries.count
-            let beforePosition = position
             checkpoint.pendingAppendEnd = end
             journal.current = checkpoint
             do { try await persist() } catch { return storageFailure(error) }
             guard isCurrent(token), !ticket.expired else { return outcome(.cancelled) }
-            guard currentIndex() == index else {
+            var beforeIndex: Int?, beforePosition = 0.0
+            let submitted = checkpoint.nativeOffset..<checkpoint.submittedCount
+            guard journal.current?.revision == batch, journal.current?.pendingAppendEnd == end else { return outcome(.cancelled) }
+            guard confirmsNativeObservation({
+                guard let index = currentIndex(), submitted.contains(index) else { return false }
+                beforeIndex = index
+                beforePosition = position
+                return true
+            }) else {
                 journal.current?.pendingAppendEnd = nil
                 try? await persist()
                 return outcome(.foreignPlayback)
@@ -984,13 +1229,14 @@ final class MusicSession: ObservableObject {
             do { try markNativeMutation(observationRequired: true) }
             catch { return ownershipFailure(error) }
             player.append(MPMusicPlayerStoreQueueDescriptor(storeIDs: checkpoint.entries[checkpoint.submittedCount..<end].map { $0.match.track.id }))
-            // Up Next cannot be enumerated. A returned append plus unchanged current occurrence
-            // is the public API's available confirmation; an interrupted append is never repeated.
+            // Playback can advance inside the verified prefix while the append is in flight.
             let result = await observe(token, ticket: ticket) {
-                self.currentIndex() == index && self.position >= max(0, beforePosition - 1.5) &&
-                (!wasPaused || self.nativeRawState != 1)
+                guard let index = self.currentIndex(), submitted.contains(index) else { return false }
+                return (index != beforeIndex || self.position >= max(0, beforePosition - 1.5)) &&
+                    (!wasPaused || self.nativeRawState != 1)
             }
-            guard result.status == .completed, isCurrent(token) else { return result }
+            guard result.status == .completed else { return result }
+            guard isCurrent(token), journal.current?.revision == batch, journal.current?.pendingAppendEnd == end else { return outcome(.cancelled) }
             journal.current?.submittedCount = end
             journal.current?.pendingAppendEnd = nil
             do { try await persist() } catch { return storageFailure(error) }
@@ -1064,6 +1310,7 @@ final class MusicSession: ObservableObject {
 
     private func serialized(_ token: UUID, mustRun: Bool = false,
                             mode: SharedPlaybackOwnership.Mode = .ownedMutation, revision: UUID? = nil, userTakeover: Bool = false,
+                            reserved: SharedPlaybackOwnership.Lease? = nil,
                             action: @escaping @MainActor (Completion) async -> PlaybackOutcome) async -> PlaybackOutcome {
         let previous = playerOperation
         let completion = Completion()
@@ -1082,13 +1329,19 @@ final class MusicSession: ObservableObject {
             await previous?.value
             guard playbackEnabled, generation == token, (active || mustRun), (!completion.expired || mustRun),
                   (mustRun || (authorized && MusicAuthorization.currentStatus == .authorized)) else {
+                if let reserved { try? ownership.cancelBeforeMutation(reserved) }
                 completion.finish(outcome(.cancelled)); deadline.cancel(); return
             }
             let lease: SharedPlaybackOwnership.Lease
             do {
                 refreshSharedOwnership(force: true)
-                lease = try ownership.begin(operationID: UUID(), revision: revision ?? journal.current?.revision ?? token,
-                    mode: mode, expectedFence: sharedRecord?.fence, userTakeover: userTakeover)
+                if let reserved {
+                    lease = reserved
+                    try ownership.verifyWritable(lease)
+                } else {
+                    lease = try ownership.begin(operationID: UUID(), revision: revision ?? journal.current?.revision ?? token,
+                        mode: mode, expectedFence: sharedRecord?.fence, userTakeover: userTakeover)
+                }
                 nativeLease = lease
                 sharedRecord = try ownership.snapshot()
                 sharedBusy = false
@@ -1097,30 +1350,43 @@ final class MusicSession: ObservableObject {
                 nativeObservation = nil
                 nativeCallbackOutstanding = false
             } catch {
-                if let lease = nativeLease {
+                if let lease = nativeLease ?? reserved {
                     try? ownership.cancelBeforeMutation(lease)
                     nativeLease = nil
                 }
                 completion.finish(ownershipFailure(error)); deadline.cancel(); return
             }
             nativeBusy = true
-            let result = await action(completion)
+            var result = await action(completion)
+            if let abandoned = completion.abandonedPreparation, journal.pendingReplacement?.revision == abandoned.revision,
+               (try? ownership.verify(lease)) != nil {
+                journal.pendingReplacement = nil
+                do { try await persist() }
+                catch { result = storageFailure(error, generation: token) }
+            }
             if nativeNeedsObservation, let predicate = nativeObservation {
                 let clock = ContinuousClock()
                 let end = clock.now.advanced(by: .seconds(2))
                 repeat {
+                    guard (try? ownership.verify(lease)) != nil else { break }
                     if confirmsNativeObservation(predicate) { nativeNeedsObservation = false; break }
                     do { try await Task.sleep(for: .milliseconds(75)) } catch { break }
                 } while clock.now < end
             }
             do {
+                try ownership.verify(lease)
                 if !nativeMutationIssued {
                     try ownership.cancelBeforeMutation(lease)
                 } else {
                     let first = readNativePlayer()
                     let second = readNativePlayer()
-                    if !nativeCallbackOutstanding, first.agrees(with: second),
-                       acceptOwnedReading(second, revision: lease.queueRevision) {
+                    if let abandoned = completion.abandonedPreparation, abandoned.revision == lease.queueRevision,
+                       !nativeCallbackOutstanding, first.agrees(with: second), [0, 2].contains(second.rawState),
+                       abandoned.occurrence(catalogID: second.catalogID, nativeIndex: second.nativeIndex) != nil {
+                        // The preparation settled without a play request. Keep the previously saved queue.
+                        sharedRecord = try ownership.finish(lease, state: .completed)
+                    } else if completion.abandonedPreparation == nil, !nativeCallbackOutstanding, first.agrees(with: second),
+                              acceptOwnedReading(second, revision: lease.queueRevision) {
                         sharedRecord = try ownership.finish(lease, state: .active)
                     } else if !nativeCallbackOutstanding, first.agrees(with: second), !second.itemPresent, second.rawState == 0 {
                         sharedRecord = try ownership.finish(lease, state: .cleared)
@@ -1136,7 +1402,7 @@ final class MusicSession: ObservableObject {
                         problem = nil
                     }
                 }
-            } catch { _ = ownershipFailure(error) }
+            } catch { result = ownershipFailure(error) }
             nativeObservation = nil
             nativeNeedsObservation = false
             nativeMutationIssued = false
@@ -1156,7 +1422,7 @@ final class MusicSession: ObservableObject {
         nativeCallbackOutstanding = true
         defer {
             nativeCallbackOutstanding = false
-            if let lease = nativeLease { try? ownership.markNativeRequest(lease) }
+            if let lease = nativeLease { try? ownership.callbackReturned(lease) }
         }
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
             player.prepareToPlay { error in
@@ -1164,6 +1430,8 @@ final class MusicSession: ObservableObject {
                 else { continuation.resume() }
             }
         }
+        guard let lease = nativeLease else { throw SharedPlaybackOwnership.Failure.staleLease }
+        try ownership.verifyWritable(lease)
     }
 
     private func observe(_ token: UUID, ticket: Completion? = nil, seconds: Double = 2, intent: UInt64? = nil,
@@ -1173,7 +1441,7 @@ final class MusicSession: ObservableObject {
         let clock = ContinuousClock()
         let end = clock.now.advanced(by: .milliseconds(Int(seconds * 1_000)))
         repeat {
-            guard generation == token, active else { return outcome(.cancelled) }
+            guard isCurrent(token) else { return outcome(.cancelled) }
             guard intent == nil || intentVersion == intent else { return outcome(.cancelled) }
             guard transport == nil || commandVersion == transport else { return outcome(.cancelled) }
             guard ticket?.expired != true else { return outcome(.timedOut) }
@@ -1262,6 +1530,19 @@ final class MusicSession: ObservableObject {
             recordDiagnosticState()
             return
         }
+        if let offer = heldContinuation {
+            let changedQueue = journal.current?.terminal == .completed && journal.pendingReplacement == nil &&
+                second.itemPresent && journal.current?.isStoppedAtSubmittedEnd(second) == false
+            if changedQueue || !offer.sourceIsCurrent() {
+                warming?.cancel()
+                warming = nil
+                heldContinuation = nil
+                if changedQueue {
+                    status = "Apple Music’s queue changed. Choose a song on the page to continue."
+                    problem = status
+                }
+            }
+        }
         settleQuarantine(second)
         if !playerSettled, journal.current?.occurrence(catalogID: second.catalogID, nativeIndex: second.nativeIndex) != nil {
             if let previous = settlingReading, previous.value.hasSameItemAndState(as: second) {
@@ -1277,6 +1558,7 @@ final class MusicSession: ObservableObject {
             publishSnapshot(synchronized: false)
             updateQueueStatus()
             recordDiagnosticState()
+            continueAfterCompletion()
             continueStarvedSuffixIfReady()
             return
         }
@@ -1308,6 +1590,7 @@ final class MusicSession: ObservableObject {
         updateObservedPlaybackStatus()
         updateQueueStatus()
         recordDiagnosticState()
+        continueAfterCompletion()
         continueStarvedSuffixIfReady()
     }
 
@@ -1499,8 +1782,8 @@ final class MusicSession: ObservableObject {
             return false
         }
         let now = Date()
-        let reset = current.isSubmittedEndReset(catalogID: observed.catalogID,
-            nativeIndex: observed.nativeIndex, position: observed.position)
+        let reset = current.isStoppedAtSubmittedEnd(observed) &&
+            (observed.itemPresent || (current.resolutionComplete && current.entries.count == current.submittedCount))
         let candidate: EndCandidate
         if let existing = endCandidate {
             guard existing.revision == current.revision, existing.generation == generation,
@@ -1534,6 +1817,7 @@ final class MusicSession: ObservableObject {
         current.cursor = current.submittedCount
         current.position = 0
         if current.resolutionComplete && current.submittedCount == current.entries.count {
+            if candidate.intendedPlaying { completedInForeground = (now, commandVersion) }
             current.terminal = .completed
             current.intendedPlaying = false
             status = "The prepared queue has finished."
@@ -1666,8 +1950,14 @@ final class MusicSession: ObservableObject {
                     record = try ownership.bootstrap(revision: current.revision, terminal: terminal)
                 }
             }
+            if let heldContinuation, record?.fence != heldContinuation.fence || record?.queueRevision != heldContinuation.revision {
+                warming?.cancel()
+                warming = nil
+                self.heldContinuation = nil
+            }
             sharedRecord = record
             sharedBusy = try ownership.hasOutstandingRequest() && nativeLease == nil
+            interruptedRequest = sharedBusy ? try ownership.interruptedRequest() : nil
         } catch {
             sharedRecord = nil
             sharedBusy = true
@@ -1728,12 +2018,22 @@ final class MusicSession: ObservableObject {
     private func publishSnapshot(synchronized: Bool) {
         let currentItem = player.nowPlayingItem
         let item = playerReading == nil || currentItem?.playbackStoreID == playerReading?.catalogID ? currentItem : nil
-        let source = currentIndex().flatMap { journal.current?.entries[$0].source }
+        let occurrence = currentIndex().flatMap { journal.current?.entries[$0] }
+        let source = occurrence?.source
         let sourceID = source?.id.hasPrefix("reference-") == true ? nil : source?.id
         let duration = playerReading?.duration ?? item?.playbackDuration ?? 0
-        snapshot = PlaybackSnapshot(sourceID: sourceID, title: item?.title ?? "", artist: item?.artist ?? "",
+        var next = PlaybackSnapshot(sourceID: sourceID, title: item?.title ?? "", artist: item?.artist ?? "",
             duration: duration.isFinite ? max(0, duration) : 0, position: position, state: state,
             synchronized: synchronized, revision: snapshot.revision &+ 1)
+        if let ordinal = occurrence?.sourceOrdinal, let current = journal.current {
+            next.sourceBatch = current.commandID
+            next.sourceOffset = current.retryOf?[ordinal] ?? ordinal
+        }
+        if let current = journal.current, let anchor = requestedAnchor(current) {
+            next.continueAfter = anchor
+            next.continuationBatch = current.commandID
+        }
+        snapshot = next
     }
 
     private func captureProgress(force: Bool) {
@@ -1794,7 +2094,7 @@ final class MusicSession: ObservableObject {
         input.authorized = authorized
         input.site = AppConfiguration.current.websiteName
         input.problem = problem
-        input.unconfirmed = sharedRecord?.state == .uncertain || (nativeCallbackOutstanding && problem != nil)
+        input.unconfirmed = interruptedRequest != nil || sharedRecord?.state == .uncertain || (nativeCallbackOutstanding && problem != nil)
         input.committing = nativeBusy && journal.pendingReplacement != nil
         input.pendingReplacement = journal.pendingReplacement != nil
         if input.problem == nil, sharedRecord?.state == .uncertain {
@@ -1815,6 +2115,10 @@ final class MusicSession: ObservableObject {
                 (currentIndex() != nil || checkpoint.submittedCount > 0)
             input.matching = selection != nil
             input.paused = failed || (!checkpoint.resolutionComplete && selection == nil)
+            if let deadline = catalogWaitUntil, deadline > .now {
+                let remaining = ContinuousClock.now.duration(to: deadline).components
+                input.catalogWaitSeconds = Int(remaining.seconds) + (remaining.attoseconds > 0 ? 1 : 0)
+            }
             input.retryAttempt = requestRetry?.attempt
             input.retryLimit = requestRetry?.limit ?? 3
             input.retryingSkipped = selection != nil ? (checkpoint.retryOf?.keys.filter { $0 >= checkpoint.processedCount }.count ?? 0) : 0
@@ -1825,6 +2129,7 @@ final class MusicSession: ObservableObject {
             input.retryableSkips = retryableSkippedCount
             if !nativeBusy && !preparing && selection == nil && journal.pendingReplacement == nil && !checkpoint.entries.isEmpty { input.savedRemaining = max(0, checkpoint.entries.count - checkpoint.cursor) }
             input.finished = checkpoint.terminal == .completed
+            input.continuationReady = canPlayContinuation
             input.cleared = checkpoint.terminal == .cleared
         }
         let value = FooterState.make(input)
@@ -1912,11 +2217,16 @@ final class MusicSession: ObservableObject {
     }
 
     private func invalidateSelection() {
+        warming?.cancel()
+        warming = nil
+        if active { heldContinuation = nil }
+        completedInForeground = nil
         generation = UUID()
         automaticResume?.cancel()
         automaticResume = nil
         resumeAttempt = 0
         resolutionFailure = nil
+        catalogWaitUntil = nil
         requestRetry = nil
         endCandidate = nil
         observingEnd = false
@@ -1934,7 +2244,8 @@ final class MusicSession: ObservableObject {
     }
 
     private func isCurrent(_ token: UUID) -> Bool {
-        active && authorized && generation == token && !Task.isCancelled && MusicAuthorization.currentStatus == .authorized
+        active && authorized && generation == token && !Task.isCancelled && MusicAuthorization.currentStatus == .authorized &&
+            (nativeLease.map { (try? ownership.verifyWritable($0)) != nil } ?? true)
     }
 
     private func requireCurrent(_ token: UUID) throws {

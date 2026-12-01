@@ -258,6 +258,24 @@ public enum RecordingMatcher {
     /// is named by the source title or the other credit.
     public static func artistMatches(sourceArtist: String, sourceTitle: String,
                                      candidateTitle: String, candidateArtist: String) -> Bool {
+        creditsMatch(sourceArtist: sourceArtist, sourceTitle: sourceTitle, candidateTitle: candidateTitle, candidateArtist: candidateArtist) &&
+            featuresAgree(sourceArtist: sourceArtist, sourceTitle: sourceTitle, candidateTitle: candidateTitle, candidateArtist: candidateArtist)
+    }
+
+    /// A featured version and its solo original share a title once the credit is removed, and their
+    /// lengths can differ by only a few seconds ("Sympathy is a knife" and its version featuring Ariana
+    /// Grande). Every artist a title features must therefore be credited by the other side, in its
+    /// artist field or its title.
+    private static func featuresAgree(sourceArtist: String, sourceTitle: String,
+                                      candidateTitle: String, candidateArtist: String) -> Bool {
+        let sourceCredits = normalized(sourceArtist) + " " + normalized(sourceTitle)
+        let candidateCredits = normalized(candidateArtist) + " " + normalized(candidateTitle)
+        return featuredNames(sourceTitle).allSatisfy { mentions(normalized($0), in: candidateCredits) } &&
+            featuredNames(candidateTitle).allSatisfy { mentions(normalized($0), in: sourceCredits) }
+    }
+
+    private static func creditsMatch(sourceArtist: String, sourceTitle: String,
+                                     candidateTitle: String, candidateArtist: String) -> Bool {
         let source = artistComponents(sourceArtist)
         let candidate = artistComponents(candidateArtist)
         // Same collaborators in a different order or punctuation: "Safety
@@ -342,17 +360,38 @@ public enum RecordingMatcher {
 
     static func normalizedTitle(_ title: String) -> String {
         let presentation = #"(?i)\s*(?:[\(\[]\s*(?:official(?:\s+(?:music|lyric))?\s+(?:video|audio)|lyrics?|lyric video|visuali[sz]er)\s*[\)\]]|[-–—]\s*(?:official(?:\s+music)?\s+(?:video|audio)|lyric video))\s*$"#
-        let collaboration = #"(?i)\s*[\(\[]\s*(?:with|feat\.?|featuring|ft\.?)\s+[^\)\]]+[\)\]]\s*$"#
-        var cleaned = title
-        // Streaming titles often repeat the collaborator already present in the
-        // artist field: "The Girl Is Mine (with Paul McCartney)".
-        for _ in 0..<3 {
-            let next = cleaned.replacingOccurrences(of: collaboration, with: "", options: .regularExpression)
-            if next == cleaned { break }
-            cleaned = next
-        }
-        return normalized(cleaned.replacingOccurrences(of: presentation, with: "", options: .regularExpression))
+        return normalized(featureClauses(title).base.replacingOccurrences(of: presentation, with: "", options: .regularExpression))
     }
+
+    // "(feat. A & B)" or "[with C]" at the end of a title.
+    private static let bracketedFeature = try! NSRegularExpression(pattern: #"(?i)\s*[\(\[]\s*(?:with|feat\.?|featuring|ft\.?)\s+([^\)\]]+)[\)\]]\s*$"#)
+    // The unbracketed form some releases use, "So I featuring a. g. cook", before any trailing brackets.
+    private static let bareFeature = try! NSRegularExpression(pattern: #"(?i)\s+(?:featuring|feat\.?|ft\.)\s+([^\(\)\[\]]+?)(?=\s*(?:[\(\[][^\(\)\[\]]*[\)\]]\s*)*$)"#)
+
+    /// The title without its featured-artist clauses, and the names those clauses credit.
+    /// Streaming titles often repeat the collaborator already present in the artist field:
+    /// "The Girl Is Mine (with Paul McCartney)".
+    static func featureClauses(_ title: String) -> (base: String, names: [String]) {
+        var cleaned = title, clauses: [String] = []
+        func strip(_ expression: NSRegularExpression) -> Bool {
+            let range = NSRange(cleaned.startIndex..., in: cleaned)
+            guard let match = expression.firstMatch(in: cleaned, range: range),
+                  let whole = Range(match.range, in: cleaned), let name = Range(match.range(at: 1), in: cleaned) else { return false }
+            clauses.append(String(cleaned[name]))
+            cleaned.removeSubrange(whole)
+            return true
+        }
+        for _ in 0..<3 { guard strip(bracketedFeature) else { break } }
+        _ = strip(bareFeature)
+        let names = clauses.flatMap {
+            $0.replacingOccurrences(of: #"(?i)\s*(?:&|,|\+|\band\b|\bwith\b|\bx\b)\s*"#, with: "\u{0}", options: .regularExpression)
+                .split(separator: "\u{0}").map { $0.trimmingCharacters(in: .whitespaces) }
+        }.filter { !normalized($0).isEmpty }
+        return (cleaned, names)
+    }
+
+    /// Artists a title credits as featured, in the title's own spelling.
+    public static func featuredNames(_ title: String) -> [String] { featureClauses(title).names }
 
     private static func normalizedArtist(_ artist: String) -> String {
         normalized(artist.replacingOccurrences(of: #"(?i)\s*[-–—]\s*Topic\s*$"#, with: "", options: .regularExpression))

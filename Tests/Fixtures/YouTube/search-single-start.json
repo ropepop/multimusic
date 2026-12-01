@@ -1,0 +1,2387 @@
+{
+ "note": "Signed-out YouTube Music, en-GB, captured 24 November 2026. The fixture models the song search card (Song, Charli xcx, 5:43). The signed-out view showed the official video.",
+ "source": {
+  "page": "/search?q=no+one+lasts+forever+charli+xcx",
+  "container": "ytmusic-search-page",
+  "title": "No One Lasts Forever featuring David Cronenberg (feat. David Cronenberg)",
+  "href": "watch?v=kYzByI9AOlk",
+  "artist": "Charli xcx",
+  "artistHref": "channel/UCI4YNnmHjXFaaKvfdmpWvJQ",
+  "cardSubtitle": [
+   "Song • ",
+   "Charli xcx",
+   " • 5:43"
+  ],
+  "overlayLabel": "Play No One Lasts Forever featuring David Cronenberg - Charli xcx"
+ },
+ "url": "https://music.youtube.com/watch?v=kYzByI9AOlk",
+ "autoplay": "true",
+ "chips": [
+  {
+   "title": "All",
+   "selected": true,
+   "list": "RDAMVMkYzByI9AOlk"
+  },
+  {
+   "title": "Popular",
+   "selected": false,
+   "list": "RDATpYvkYzByI9AOlk"
+  },
+  {
+   "title": "Discover",
+   "selected": false,
+   "list": "RDATiXvkYzByI9AOlk"
+  },
+  {
+   "title": "Deep cuts",
+   "selected": false,
+   "list": "RDATpXvkYzByI9AOlk"
+  }
+ ],
+ "rows": [
+  {
+   "section": "contents",
+   "selected": true,
+   "title": "No One Lasts Forever featuring David Cronenberg (feat. David Cronenberg)",
+   "byline": "Charli xcx",
+   "duration": "5:43",
+   "image": "https://yt3.googleusercontent.com/wJ1pJeGj4px0mCdNmNkF5rFEDc2Jav3IHwcOkMlnnL0hAo5AFbsP2fi8q0VGdhm53fbgAvSElk7Wiz8=w120-h120-l90-rj",
+   "data": {
+    "videoId": "kYzByI9AOlk",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "kYzByI9AOlk"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "No One Lasts Forever featuring David Cronenberg (feat. David Cronenberg)"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Charli xcx"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "5:43"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "kYzByI9AOlk"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Camera",
+   "byline": "Charli xcx",
+   "duration": "2:32",
+   "image": "https://yt3.googleusercontent.com/wJ1pJeGj4px0mCdNmNkF5rFEDc2Jav3IHwcOkMlnnL0hAo5AFbsP2fi8q0VGdhm53fbgAvSElk7Wiz8=w120-h120-l90-rj",
+   "data": {
+    "videoId": "YFt6aqFboKQ",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "YFt6aqFboKQ",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Camera"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Charli xcx"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "2:32"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "YFt6aqFboKQ",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "My Moon My Man",
+   "byline": "Feist",
+   "duration": "3:49",
+   "image": "https://yt3.googleusercontent.com/R3SoX5zvpf9vc-4N5zAOG8SEDKe7WWixX77qzYamfj6MRNp0chRaNdyVTXig6ELu1rBIwLo8kiGkmDtcgw=w120-h120-l90-rj",
+   "data": {
+    "videoId": "rYWw585cnGY",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "rYWw585cnGY",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "My Moon My Man"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Feist"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "3:49"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "rYWw585cnGY",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Fame is a Gun",
+   "byline": "Addison Rae",
+   "duration": "3:04",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "APvEk-IEGJ4",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "APvEk-IEGJ4",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Fame is a Gun"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Addison Rae"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "3:04"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "APvEk-IEGJ4",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Diet Mountain Dew",
+   "byline": "Lana Del Rey",
+   "duration": "3:43",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "sEetXo3R-aM",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "sEetXo3R-aM",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Diet Mountain Dew"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Lana Del Rey"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "3:43"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "sEetXo3R-aM",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "SS26",
+   "byline": "Charli xcx",
+   "duration": "2:48",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "XPeAXKq3Uv8",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "XPeAXKq3Uv8",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "SS26"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Charli xcx"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "2:48"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "XPeAXKq3Uv8",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Disparate Youth",
+   "byline": "Santigold",
+   "duration": "4:45",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "i0DKIaUOPSc",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "i0DKIaUOPSc",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Disparate Youth"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Santigold"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "4:45"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "i0DKIaUOPSc",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Genesis",
+   "byline": "Grimes",
+   "duration": "4:16",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "3w8pR1ihXOI",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "3w8pR1ihXOI",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Genesis"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Grimes"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "4:16"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "3w8pR1ihXOI",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Earrings",
+   "byline": "Malcolm Todd",
+   "duration": "2:32",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "BI9HQCzpDgQ",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "BI9HQCzpDgQ",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Earrings"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Malcolm Todd"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "2:32"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "BI9HQCzpDgQ",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Yeah",
+   "byline": "Charli xcx",
+   "duration": "2:18",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "tYwqyHdaOLQ",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "tYwqyHdaOLQ",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Yeah"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Charli xcx"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "2:18"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "tYwqyHdaOLQ",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Why'd You Only Call Me When You're High?",
+   "byline": "Arctic Monkeys",
+   "duration": "2:42",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "VsxlqmSDmBU",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "VsxlqmSDmBU",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Why'd You Only Call Me When You're High?"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Arctic Monkeys"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "2:42"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "VsxlqmSDmBU",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "purple",
+   "byline": "Olivia Rodrigo",
+   "duration": "4:01",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "SmFjtPWXUas",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "SmFjtPWXUas",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "purple"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Olivia Rodrigo"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "4:01"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "SmFjtPWXUas",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Loser",
+   "byline": "Tame Impala",
+   "duration": "3:44",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "MX7FSAnRPug",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "MX7FSAnRPug",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Loser"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Tame Impala"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "3:44"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "MX7FSAnRPug",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Card Declined",
+   "byline": "Charli xcx",
+   "duration": "3:28",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "BWV5fkgoJnE",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "BWV5fkgoJnE",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Card Declined"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Charli xcx"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "3:28"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "BWV5fkgoJnE",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "KGB",
+   "byline": "ADÉLA",
+   "duration": "2:39",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "vIgVc5S7jfc",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "vIgVc5S7jfc",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "KGB"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "ADÉLA"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "2:39"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "vIgVc5S7jfc",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Melatonin",
+   "byline": "Tinashe",
+   "duration": "3:43",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "wTfyWa38hro",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "wTfyWa38hro",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Melatonin"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Tinashe"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "3:43"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "wTfyWa38hro",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Cigarettes out the Window",
+   "byline": "TV Girl",
+   "duration": "3:19",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "7j6C9METNm0",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "7j6C9METNm0",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Cigarettes out the Window"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "TV Girl"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "3:19"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "7j6C9METNm0",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "2007",
+   "byline": "Charli xcx",
+   "duration": "2:05",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "eUgJq1jaVn4",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "eUgJq1jaVn4",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "2007"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Charli xcx"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "2:05"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "eUgJq1jaVn4",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "DANCE...",
+   "byline": "Slayyyter",
+   "duration": "4:48",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "yauDRYS_bnk",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "yauDRYS_bnk",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "DANCE..."
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Slayyyter"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "4:48"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "yauDRYS_bnk",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "theclubrock",
+   "byline": "Benny Bellson",
+   "duration": "2:03",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "5KlI_EF0kW0",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "5KlI_EF0kW0",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "theclubrock"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Benny Bellson"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "2:03"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "5KlI_EF0kW0",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Deceptacon",
+   "byline": "Le Tigre",
+   "duration": "3:06",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "Fxks_wUe8ac",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "Fxks_wUe8ac",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Deceptacon"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Le Tigre"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "3:06"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "Fxks_wUe8ac",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Wink Wink",
+   "byline": "Charli xcx",
+   "duration": "2:03",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "fJI_ZyH06h0",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "fJI_ZyH06h0",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Wink Wink"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Charli xcx"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "2:03"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "fJI_ZyH06h0",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "i like the way you kiss me",
+   "byline": "Artemas",
+   "duration": "2:23",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "jVBsM8CM0AE",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "jVBsM8CM0AE",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "i like the way you kiss me"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Artemas"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "2:23"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "jVBsM8CM0AE",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Shapeshifter",
+   "byline": "Lorde",
+   "duration": "4:18",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "0-W6AQ0J1Zc",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "0-W6AQ0J1Zc",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Shapeshifter"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Lorde"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "4:18"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "0-W6AQ0J1Zc",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Halfway",
+   "byline": "Magdalena Bay",
+   "duration": "1:59",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "FsGRKuOLifY",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "FsGRKuOLifY",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Halfway"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Magdalena Bay"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "1:59"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "FsGRKuOLifY",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Magic Metal Montana",
+   "byline": "Charli xcx",
+   "duration": "2:31",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "sVQjgnpkxY8",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "sVQjgnpkxY8",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Magic Metal Montana"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Charli xcx"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "2:31"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "sVQjgnpkxY8",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Bitch",
+   "byline": "Allie X",
+   "duration": "3:28",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "8jp-I_in4Ek",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "8jp-I_in4Ek",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Bitch"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Allie X"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "3:28"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "8jp-I_in4Ek",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "CHIHIRO",
+   "byline": "Billie Eilish",
+   "duration": "5:04",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "zYEKeEOKNi0",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "zYEKeEOKNi0",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "CHIHIRO"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Billie Eilish"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "5:04"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "zYEKeEOKNi0",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Party",
+   "byline": "Troye Sivan",
+   "duration": "3:22",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "ncW2lXcRJtE",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "ncW2lXcRJtE",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Party"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Troye Sivan"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "3:22"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "ncW2lXcRJtE",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Rock Music",
+   "byline": "Charli xcx",
+   "duration": "1:56",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "qRfQgQXsvow",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "qRfQgQXsvow",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Rock Music"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Charli xcx"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "1:56"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "qRfQgQXsvow",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Escapism.",
+   "byline": "RAYE & 070 Shake",
+   "duration": "4:33",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "KWEsdF57hB4",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "KWEsdF57hB4",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Escapism."
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "RAYE & 070 Shake"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "4:33"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "KWEsdF57hB4",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Brutalist",
+   "byline": "Kim Petras",
+   "duration": "2:58",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "KQFzLsYy_VU",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "KQFzLsYy_VU",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Brutalist"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Kim Petras"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "2:58"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "KQFzLsYy_VU",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Eyes Without A Face",
+   "byline": "Sinnerella",
+   "duration": "2:16",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "sbOdoY83Cc0",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "sbOdoY83Cc0",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Eyes Without A Face"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Sinnerella"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "2:16"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "sbOdoY83Cc0",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Dying for You",
+   "byline": "Charli xcx",
+   "duration": "3:03",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "mIZ5vEPPq4U",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "mIZ5vEPPq4U",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Dying for You"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Charli xcx"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "3:03"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "mIZ5vEPPq4U",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "galore",
+   "byline": "Oklou",
+   "duration": "2:29",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "RM-0oY3Lfgs",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "RM-0oY3Lfgs",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "galore"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Oklou"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "2:29"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "RM-0oY3Lfgs",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "i walk this earth all by myself",
+   "byline": "Ekkstacy",
+   "duration": "2:26",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "xeMTHR6hkxQ",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "xeMTHR6hkxQ",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "i walk this earth all by myself"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Ekkstacy"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "2:26"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "xeMTHR6hkxQ",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "End of Beginning",
+   "byline": "Djo",
+   "duration": "2:40",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "Kf5pXDhx5Vc",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "Kf5pXDhx5Vc",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "End of Beginning"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Djo"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "2:40"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "Kf5pXDhx5Vc",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Persona",
+   "byline": "Charli xcx",
+   "duration": "2:38",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "MbOFfkBY-yQ",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "MbOFfkBY-yQ",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Persona"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Charli xcx"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "2:38"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "MbOFfkBY-yQ",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Goth",
+   "byline": "Sidewalks and Skeletons",
+   "duration": "3:28",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "yMiIrAxQhFA",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "yMiIrAxQhFA",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Goth"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Sidewalks and Skeletons"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "3:28"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "yMiIrAxQhFA",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Spring Is Coming With A Strawberry In The Mouth",
+   "byline": "Caroline Polachek",
+   "duration": "3:54",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "p95zDvzO5Es",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "p95zDvzO5Es",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Spring Is Coming With A Strawberry In The Mouth"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Caroline Polachek"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "3:54"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "p95zDvzO5Es",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Bizarre",
+   "byline": "Madonna & Martin Garrix",
+   "duration": "4:06",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "uEh-yu51zX0",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "uEh-yu51zX0",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Bizarre"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Madonna & Martin Garrix"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "4:06"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "uEh-yu51zX0",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Sympathy is a knife",
+   "byline": "Charli xcx",
+   "duration": "2:32",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "EFdiM0f2FWE",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "EFdiM0f2FWE",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Sympathy is a knife"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Charli xcx"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "2:32"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "EFdiM0f2FWE",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Sweater Weather",
+   "byline": "The Neighbourhood",
+   "duration": "4:01",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "cULQhvuq1Zc",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "cULQhvuq1Zc",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Sweater Weather"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "The Neighbourhood"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "4:01"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "cULQhvuq1Zc",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "back to friends",
+   "byline": "sombr",
+   "duration": "3:20",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "c-8abSPAPOU",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "c-8abSPAPOU",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "back to friends"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "sombr"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "3:20"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "c-8abSPAPOU",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Music",
+   "byline": "underscores",
+   "duration": "3:28",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "8f_vY3wqdlk",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "8f_vY3wqdlk",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Music"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "underscores"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "3:28"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "8f_vY3wqdlk",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Girl, so confusing",
+   "byline": "Charli xcx",
+   "duration": "2:55",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "dxOMZWIQ-LU",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "dxOMZWIQ-LU",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Girl, so confusing"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Charli xcx"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "2:55"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "dxOMZWIQ-LU",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Bobby",
+   "byline": "Phoebe Bridgers",
+   "duration": "4:00",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "yLbf1Wgida4",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "yLbf1Wgida4",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Bobby"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Phoebe Bridgers"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "4:00"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "yLbf1Wgida4",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "One Of The Girls",
+   "byline": "The Weeknd, JENNIE & Lily Rose Depp",
+   "duration": "4:05",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "HgLfYfJtc8M",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "HgLfYfJtc8M",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "One Of The Girls"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "The Weeknd, JENNIE & Lily Rose Depp"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "4:05"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "HgLfYfJtc8M",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Aquamarine",
+   "byline": "Addison Rae",
+   "duration": "2:43",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "DumPx4zw7og",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "DumPx4zw7og",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Aquamarine"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Addison Rae"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "2:43"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "DumPx4zw7og",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "I’m Afraid",
+   "byline": "Charli xcx",
+   "duration": "2:12",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "T1HgWrXQiMM",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "T1HgWrXQiMM",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "I’m Afraid"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Charli xcx"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "2:12"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "T1HgWrXQiMM",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Backburner",
+   "byline": "NIKI",
+   "duration": "3:57",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "BIAlNtIhajM",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "BIAlNtIhajM",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Backburner"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "NIKI"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "3:57"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "BIAlNtIhajM",
+      "playlistId": "RDAMVMkYzByI9AOlk"
+     }
+    }
+   }
+  }
+ ]
+}

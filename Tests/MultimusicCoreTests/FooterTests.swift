@@ -16,6 +16,9 @@ final class FooterTests: XCTestCase {
             ("Could not save queue", .details, { $0.problem = "Could not save queue. More details." }),
             ("No match · Music unchanged", nil, { $0.noMatch = true }),
             ("Matching 3 of 12", nil, { $0.preSubmission = true; $0.processedCount = 2; $0.sourceCount = 12 }),
+            ("Waiting for catalog · 75s", nil, { $0.preSubmission = true; $0.catalogWaitSeconds = 75 }),
+            ("12 in Music · Waiting for catalog · 1s", nil, { $0.owned = true; $0.submittedCount = 12; $0.matching = true; $0.catalogWaitSeconds = 1 }),
+            ("Matching 1 of 1", nil, { $0.preSubmission = true; $0.sourceCount = 1; $0.catalogWaitSeconds = 0 }),
             ("Retrying 2 of 3…", nil, { $0.preSubmission = true; $0.retryAttempt = 2 }),
             ("Couldn't reach catalog · Music unchanged", .retry, { $0.preSubmission = true; $0.failed = true }),
             ("12 in Music", nil, { $0.owned = true; $0.submittedCount = 12 }),
@@ -28,6 +31,7 @@ final class FooterTests: XCTestCase {
             ("12 in Music · matching paused", nil, { $0.owned = true; $0.submittedCount = 12; $0.paused = true; $0.failed = true; $0.canRetryMatching = false }),
             ("Saved queue · 8 left", .restore, { $0.savedRemaining = 8 }),
             ("Queue finished", .replay, { $0.finished = true; $0.savedRemaining = 8; $0.owned = true }),
+            ("Next songs ready", .nextBatch, { $0.finished = true; $0.continuationReady = true }),
             ("Queue cleared", nil, { $0.cleared = true; $0.savedRemaining = 8; $0.owned = true })
         ]
         for (text, action, configure) in cases {

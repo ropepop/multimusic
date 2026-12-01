@@ -10,6 +10,24 @@ public struct HandedOffTrack: Codable, Equatable, Sendable {
     }
 }
 
+/// What a website selection must still satisfy at the moment it would replace Music's queue.
+public struct SelectionAdmission: Sendable {
+    /// The Clear and Reset count the page saw at the tap; only a selection that waited for its page carries one.
+    public let clearsAtTap: Int?
+    /// False once the page has sent a newer selection.
+    public let isLatest: @MainActor @Sendable () -> Bool
+
+    public init(clearsAtTap: Int? = nil, isLatest: @escaping @MainActor @Sendable () -> Bool = { true }) {
+        self.clearsAtTap = clearsAtTap
+        self.isLatest = isLatest
+    }
+
+    /// A Clear or Reset after the tap, or a newer selection from the page, makes this one stale.
+    @MainActor public func admits(clears: Int) -> Bool {
+        (clearsAtTap.map { $0 == clears } ?? true) && isLatest()
+    }
+}
+
 public enum HandoffReconciliation: Equatable, Sendable {
     case matched(index: Int)
     case externalItem

@@ -12,7 +12,7 @@ public enum RetryPolicy {
         if error is CancellationError { return .never }
         let error = error as NSError
         if error.domain == "iTunesHTTP" {
-            if [403, 429].contains(error.code) { return .throttled }
+            if [403, 429].contains(error.code) || (error.code == 503 && error.userInfo["retryAfter"] is Double) { return .throttled }
             return [500, 502, 503, 504].contains(error.code) ? .transport : .never
         }
         guard error.domain == NSURLErrorDomain else { return .never }
@@ -21,11 +21,16 @@ public enum RetryPolicy {
             ? .transport : .never
     }
 
+    static func throttleDelay(retryAfter: Double?) -> Duration {
+        let seconds = retryAfter.flatMap { $0.isFinite ? $0 : nil } ?? 0
+        return .seconds(max(10, min(2_147_483_648, seconds)))
+    }
+
     public static func delay(afterFailure failure: Int, _ kind: RetryClass, retryAfter: Double? = nil) -> Duration? {
         switch (kind, failure) {
         case (.transport, 1): .seconds(2)
         case (.transport, 2): .seconds(6)
-        case (.throttled, 1): .seconds(max(10, min(30, retryAfter.flatMap { $0.isFinite ? $0 : nil } ?? 0)))
+        case (.throttled, 1): throttleDelay(retryAfter: retryAfter)
         default: nil
         }
     }
@@ -60,6 +65,7 @@ public struct FooterInput: Sendable {
     public var owned = false
     public var matching = false
     public var paused = false
+    public var catalogWaitSeconds: Int?
     public var retryAttempt: Int?
     public var retryLimit = 3
     public var retryingSkipped = 0
@@ -69,13 +75,14 @@ public struct FooterInput: Sendable {
     public var skippedCount = 0
     public var retryableSkips = 0
     public var savedRemaining: Int?
+    public var continuationReady = false
     public var finished = false
     public var cleared = false
     public init() {}
 }
 
 public struct FooterState: Equatable, Sendable {
-    public enum Action: String, Sendable { case reset = "Reset", retry = "Retry", connect = "Connect", restore = "Restore", replay = "Replay", details = "Details" }
+    public enum Action: String, Sendable { case reset = "Reset", retry = "Retry", connect = "Connect", restore = "Restore", replay = "Replay", nextBatch = "Continue", details = "Details" }
     public let text: String
     public let accessibilityText: String
     public let action: Action?
@@ -97,6 +104,10 @@ public struct FooterState: Equatable, Sendable {
         }
         if input.committing { return row("Starting in Music…") }
         if input.noMatch { return row("No match · Music unchanged") }
+        if let seconds = input.catalogWaitSeconds, seconds > 0, input.preSubmission || input.matching {
+            let prefix = input.owned && input.submittedCount > 0 ? "\(input.submittedCount) in Music · " : ""
+            return row("\(prefix)Waiting for catalog · \(seconds)s", chip: input.owned)
+        }
         if input.preSubmission {
             if input.failed { return row("Couldn't reach catalog · Music unchanged", action: .retry, announce: true) }
             if let attempt = input.retryAttempt {
@@ -124,6 +135,7 @@ public struct FooterState: Equatable, Sendable {
         if let remaining = input.savedRemaining, !input.finished, !input.cleared, !input.matching, !input.pendingReplacement {
             return row("Saved queue · \(remaining) left", "Saved queue, \(remaining) songs left", action: .restore, chip: true)
         }
+        if input.finished && input.continuationReady { return row("Next songs ready", action: .nextBatch, chip: true) }
         if input.finished { return row("Queue finished", action: !input.matching && !input.pendingReplacement ? .replay : nil, chip: true) }
         if input.cleared { return row("Queue cleared") }
         return row("Choose a song")

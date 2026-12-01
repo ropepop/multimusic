@@ -27,7 +27,7 @@ final class RetryPolicyTests: XCTestCase {
         XCTAssertEqual(RetryPolicy.delay(afterFailure: 1, .transport), .seconds(2))
         XCTAssertEqual(RetryPolicy.delay(afterFailure: 2, .transport), .seconds(6))
         XCTAssertNil(RetryPolicy.delay(afterFailure: 3, .transport))
-        for (header, seconds) in [(nil, 10.0), (-1, 10), (5, 10), (20, 20), (90, 30), (.nan, 10), (.infinity, 10)] as [(Double?, Double)] {
+        for (header, seconds) in [(nil, 10.0), (-1, 10), (5, 10), (20, 20), (90, 90), (.nan, 10), (.infinity, 10)] as [(Double?, Double)] {
             XCTAssertEqual(RetryPolicy.delay(afterFailure: 1, .throttled, retryAfter: header), .seconds(seconds))
         }
         XCTAssertNil(RetryPolicy.delay(afterFailure: 2, .throttled))

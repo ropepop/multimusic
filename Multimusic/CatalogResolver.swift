@@ -1,28 +1,150 @@
 import Foundation
 
-private actor ResolutionRetries {
-    var budget = RetryBudget()
+private actor CatalogResolution {
+    private var budget = RetryBudget()
+    private let onProgress: @Sendable ([MatchAssessment]) async -> Void
+    private var pending: [MatchAssessment]?
+    private var timer: Task<Void, Never>?
+    private var writer: Task<Void, Never>?
+    private var cancelled = false
+    var hasWork: Bool { pending != nil || writer != nil }
     let onRetry: @Sendable (Int, Int) async -> Void
-    init(onRetry: @escaping @Sendable (Int, Int) async -> Void) { self.onRetry = onRetry }
+    let onWait: @Sendable (ContinuousClock.Instant) async -> Void
+    let speculative: Bool
+    init(speculative: Bool, onRetry: @escaping @Sendable (Int, Int) async -> Void,
+         onWait: @escaping @Sendable (ContinuousClock.Instant) async -> Void = { _ in },
+         onProgress: @escaping @Sendable ([MatchAssessment]) async -> Void = { _ in }) {
+        self.onProgress = onProgress
+        self.onWait = onWait
+        self.speculative = speculative
+        self.onRetry = onRetry
+    }
     func take() -> Bool { budget.take() }
+
+    func offer(_ prefix: [MatchAssessment], immediately: Bool) async {
+        guard !cancelled else { return }
+        pending = prefix
+        if immediately {
+            await flush()
+        } else if timer == nil && writer == nil {
+            timer = Task {
+                do { try await Task.sleep(for: .milliseconds(75)) } catch { return }
+                guard !Task.isCancelled else { return }
+                timer = nil
+                await flush()
+            }
+        }
+    }
+
+    func flush() async {
+        timer?.cancel()
+        timer = nil
+        if writer == nil, pending != nil {
+            writer = Task {
+                // Prefixes are cumulative. While Music acknowledges one, keep only the latest ready suffix.
+                while !Task.isCancelled, let prefix = pending {
+                    pending = nil
+                    await onProgress(prefix)
+                }
+                writer = nil
+            }
+        }
+        await writer?.value
+    }
+
+    func cancel() {
+        cancelled = true
+        pending = nil
+        timer?.cancel()
+        timer = nil
+        writer?.cancel()
+    }
 }
 
 private enum CatalogRequestContext {
-    @TaskLocal static var retries: ResolutionRetries?
+    @TaskLocal static var browse: UUID?
+    @TaskLocal static var resolution: CatalogResolution?
+}
+
+@MainActor
+final class AlbumBrowseWarmup {
+    private var visit: UUID?
+    private var worker: Task<Void, Never>?
+    private var attempted: [[String]] = []
+    private var runningAlbum: SourceContext?
+    private var adopted = false
+
+    func select(_ context: SourceContext?) {
+        guard let album = runningAlbum, let context, context.kind == .album,
+              context.provider == album.provider, context.collectionID == album.collectionID,
+              context.title == album.title, context.artist == album.artist, context.edition == album.edition else {
+            cancel()
+            return
+        }
+        adopted = true
+    }
+
+    func cancelSpeculation() {
+        if !adopted { cancel() }
+    }
+
+    func cancel(visit id: UUID? = nil) {
+        guard id == nil || id == visit else { return }
+        worker?.cancel()
+        runningAlbum = nil
+        adopted = false
+        worker = nil
+        visit = nil
+    }
+
+    func schedule(visit id: UUID, eligible: @escaping @MainActor () -> Bool,
+                  read: @escaping @MainActor () async -> SourceContext?,
+                  storefront: @escaping @MainActor () async throws -> String,
+                  warm: @escaping @MainActor (SourceContext, String) async throws -> Void) {
+        guard eligible() else { if visit == id { cancelSpeculation() }; return }
+        guard visit != id else { return }
+        cancel()
+        visit = id
+        worker = Task(priority: .background) {
+            var previous = await read()
+            do {
+                while !Task.isCancelled && eligible() {
+                    try await Task.sleep(for: .seconds(3))
+                    guard !Task.isCancelled, eligible() else { return }
+                    let context = await read()
+                    if let context, context == previous, context.isValid, context.kind == .album,
+                       let collection = context.collectionID {
+                        try Task.checkCancellation()
+                        let country = try await storefront().lowercased()
+                        guard !Task.isCancelled, eligible(), country.utf8.count == 2,
+                              country.utf8.allSatisfy({ (97...122).contains($0) }) else { return }
+                        guard await read() == context, !Task.isCancelled, eligible() else { return }
+                        let key = [country, context.provider.rawValue, collection]
+                        guard !attempted.contains(key) else { return }
+                        if attempted.count >= 128 { attempted.removeFirst() }
+                        attempted.append(key)
+                        runningAlbum = context
+                        defer { if !Task.isCancelled { runningAlbum = nil; adopted = false } }
+                        try await CatalogRequestContext.$browse.withValue(UUID()) { try await warm(context, country) }
+                        return
+                    }
+                    previous = context
+                }
+            } catch { return }
+        }
+    }
 }
 
 actor CatalogResolver {
     static let shared = CatalogResolver()
 
-    private let clock = ContinuousClock()
-    private var lastRequestStart: ContinuousClock.Instant?
-    private var throttledUntil: ContinuousClock.Instant?
+    private let http: CatalogHTTPClient<ContinuousClock>
     private var cache = CatalogMatchCache()
-    private var artistIDCache: [String: String] = [:]
     private var dirty = false
     private let cacheURL = URL.applicationSupportDirectory.appendingPathComponent("Multimusic/catalog-cache.json")
 
-    private init() {
+    init(http: CatalogHTTPClient<ContinuousClock> = CatalogHTTPClient(clock: ContinuousClock())) {
+        self.http = http
         if let size = try? cacheURL.resourceValues(forKeys: [.fileSizeKey]).fileSize, size <= 2_097_152,
            let data = try? Data(contentsOf: cacheURL), let saved = try? JSONDecoder().decode(CatalogMatchCache.self, from: data) {
             cache = saved
@@ -30,20 +152,53 @@ actor CatalogResolver {
     }
 
     func resolve(tracks: [SourceTrack], context: SourceContext?, country: String,
+                 prepared: [MatchAssessment] = [], speculative: Bool = false,
                  onRetry: @escaping @Sendable (Int, Int) async -> Void = { _, _ in },
-                 onProgress: @Sendable ([MatchAssessment]) async -> Void) async throws -> [MatchAssessment] {
-        try await CatalogRequestContext.$retries.withValue(ResolutionRetries(onRetry: onRetry)) {
-            try await resolveBatch(tracks: tracks, context: context, country: country, onProgress: onProgress)
+                 onWait: @escaping @Sendable (ContinuousClock.Instant) async -> Void = { _ in },
+                 needsPlayback: @escaping @Sendable () async -> Bool = { false },
+                 onProgress: @escaping @Sendable ([MatchAssessment]) async -> Void) async throws -> [MatchAssessment] {
+        let resolution = CatalogResolution(speculative: speculative, onRetry: onRetry, onWait: onWait, onProgress: onProgress)
+        return try await withTaskCancellationHandler {
+            do {
+                let settled = try await CatalogRequestContext.$resolution.withValue(resolution) {
+                    try await resolveBatch(tracks: tracks, context: context, country: country, prepared: prepared,
+                                           resolution: resolution, needsPlayback: needsPlayback)
+                }
+                await resolution.flush()
+                try Task.checkCancellation()
+                return settled
+            } catch {
+                if Task.isCancelled { await resolution.cancel() }
+                await resolution.flush()
+                throw error
+            }
+        } onCancel: {
+            Task { await resolution.cancel() }
         }
     }
 
-    private func resolveBatch(tracks: [SourceTrack], context: SourceContext?, country: String,
-                              onProgress: @Sendable ([MatchAssessment]) async -> Void) async throws -> [MatchAssessment] {
-        guard !tracks.isEmpty, tracks.count <= 50,
+    func warmAlbum(_ context: SourceContext, country: String) async throws {
+        _ = try await CatalogRequestContext.$resolution.withValue(CatalogResolution(speculative: true, onRetry: { _, _ in })) {
+            try await findAlbum(context, country: country)
+        }
+    }
+
+    private func resolveBatch(tracks: [SourceTrack], context: SourceContext?, country: String, prepared: [MatchAssessment],
+                              resolution: CatalogResolution, needsPlayback: @Sendable () async -> Bool) async throws -> [MatchAssessment] {
+        guard !tracks.isEmpty, tracks.count <= 50, prepared.count <= tracks.count,
               country.utf8.count == 2, country.utf8.allSatisfy({ (65...90).contains($0) || (97...122).contains($0) }),
               context.map({ $0.isValid && $0.selectedSourceID == tracks.first?.id }) ?? true else { throw URLError(.badURL) }
         defer { persistCache() }
-        var settled: [MatchAssessment] = []
+        try Task.checkCancellation()
+        // A partial album prefix cannot reconstruct the edition evidence used for the remaining rows.
+        let reusable = context?.kind == .album && prepared.count < tracks.count ? [] : prepared
+        var settled = reusable
+        var hasPlayable = settled.contains { $0.decision != nil }
+        if !settled.isEmpty {
+            await resolution.offer(settled, immediately: true)
+            try Task.checkCancellation()
+            if settled.count == tracks.count { return settled }
+        }
         var initialAlbum: CatalogAlbum?
         var albumResults: [MatchDecision?]?
         if let context, context.kind == .album {
@@ -51,10 +206,11 @@ actor CatalogResolver {
             albumResults = initialAlbum?.resolveLenient(tracks, context: context)
         }
         var attemptedAlbum = false
-        for (index, source) in tracks.enumerated() {
+        for (index, source) in tracks.enumerated().dropFirst(reusable.count) {
             try Task.checkCancellation()
             let albumDecision = albumResults?[index]
-            var cached = cache.decision(source: source, country: country)
+            // An album row must pass the same edition and candidate-set checks on every visit.
+            var cached = context?.kind == .album ? nil : cache.decision(source: source, country: country)
             // Old cache entries predate storefront and content-variant checks.
             if cached?.track.isStreamable != true || RecordingMatcher.derivativePlainTitle(source.title) != nil ||
                 cached.map({ RecordingMatcher.decision(source: source, candidates: [$0.track]) == nil }) == true { cached = nil }
@@ -89,11 +245,17 @@ actor CatalogResolver {
                 TestDiagnostics.record("native.match", fields: assessment.diagnosticFields)
             }
             settled.append(assessment)
-            await onProgress(settled)
+            var urgent = false
+            if assessment.decision != nil {
+                urgent = hasPlayable ? await needsPlayback() : true
+                hasPlayable = true
+            }
+            try Task.checkCancellation()
+            await resolution.offer(settled, immediately: urgent)
             try Task.checkCancellation()
             if !attemptedAlbum, let context, context.kind == .album,
                let collectionID = decision?.track.collectionID,
-               tracks.dropFirst(index + 1).contains(where: { cache.decision(source: $0, country: country) == nil }) {
+               index + 1 < tracks.count {
                 attemptedAlbum = true
                 do {
                     // Reuse the album only when it supplied this match. A song search may recover a partial or different edition.
@@ -194,23 +356,16 @@ actor CatalogResolver {
         async throws -> ([CatalogTrack], MatchAssessment)? {
         var firstNonEmpty: ([CatalogTrack], MatchAssessment)?
         var seenArtistIDs = Set<String>()
-        for term in CatalogQueryLadder.artistSearchTerms(source.artist) {
+        for term in CatalogQueryLadder.artistSearchTerms(for: source) {
             try Task.checkCancellation()
-            let artistID: String
-            if let cached = artistIDCache[term.lowercased()] {
-                artistID = cached
-            } else {
-                let data = try await fetch(path: "search", parameters: [
-                    URLQueryItem(name: "term", value: term),
-                    URLQueryItem(name: "country", value: country.lowercased()),
-                    URLQueryItem(name: "media", value: "music"),
-                    URLQueryItem(name: "entity", value: "musicArtist"),
-                    URLQueryItem(name: "limit", value: "10")
-                ])
-                guard let found = try ITunesCatalog.artistID(from: data, matching: term) else { continue }
-                artistID = found
-                artistIDCache[term.lowercased()] = found
-            }
+            let data = try await fetch(path: "search", parameters: [
+                URLQueryItem(name: "term", value: term),
+                URLQueryItem(name: "country", value: country.lowercased()),
+                URLQueryItem(name: "media", value: "music"),
+                URLQueryItem(name: "entity", value: "musicArtist"),
+                URLQueryItem(name: "limit", value: "10")
+            ])
+            guard let artistID = try ITunesCatalog.artistID(from: data, matching: term) else { continue }
             guard seenArtistIDs.insert(artistID).inserted else { continue }
             try Task.checkCancellation()
             let songs = try await fetch(path: "lookup", parameters: [
@@ -243,55 +398,35 @@ actor CatalogResolver {
         var components = URLComponents(string: "https://itunes.apple.com/\(path)")!
         components.queryItems = parameters
         guard let url = components.url else { throw URLError(.badURL) }
-        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        let speculative = CatalogRequestContext.resolution?.speculative == true
         var failures = 0
         while true {
-            try Task.checkCancellation()
-            // Recheck after every suspension: other resolves share this request-start gate.
-            while let lastRequestStart {
-                let interval: Duration = throttledUntil.map { clock.now < $0 } == true ? .milliseconds(6_200) : .milliseconds(3_100)
-                let next = lastRequestStart.advanced(by: interval)
-                guard clock.now < next else { break }
-                try await clock.sleep(until: next)
-                try Task.checkCancellation()
-            }
-            lastRequestStart = clock.now
             do {
-                let (bytes, response) = try await URLSession.shared.bytes(for: request)
-                guard let response = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
-                guard response.statusCode == 200 else {
-                    let retryAfter = response.value(forHTTPHeaderField: "Retry-After").flatMap { value -> Double? in
-                        if let seconds = Double(value), seconds.isFinite { return seconds }
-                        let formatter = DateFormatter()
-                        formatter.locale = Locale(identifier: "en_US_POSIX")
-                        formatter.timeZone = TimeZone(secondsFromGMT: 0)
-                        formatter.dateFormat = "EEE, dd MMM yyyy HH:mm:ss z"
-                        return formatter.date(from: value)?.timeIntervalSinceNow
+                let attempt = failures + 1, retries = CatalogRequestContext.resolution
+                if let retries, await retries.hasWork {
+                    if let hit = try await http.cachedData(for: url, speculative: speculative) {
+                        if failures > 0 { await retries.onRetry(0, 0) }
+                        return hit
                     }
-                    throw NSError(domain: "iTunesHTTP", code: response.statusCode,
-                                  userInfo: retryAfter.map { ["retryAfter": $0] } ?? [:])
+                    await retries.flush()
                 }
-                let maximumBytes = 1_048_576
-                guard response.expectedContentLength <= maximumBytes else { throw URLError(.dataLengthExceedsMaximum) }
-                var data = Data()
-                for try await byte in bytes {
-                    guard data.count < maximumBytes else { throw URLError(.dataLengthExceedsMaximum) }
-                    data.append(byte)
+                let data = try await http.data(for: url, speculative: speculative, browse: CatalogRequestContext.browse) { deadline in
+                    await retries?.onRetry(attempt, 2)
+                    await retries?.onWait(deadline)
                 }
-                try Task.checkCancellation()
-                if failures > 0 { await CatalogRequestContext.retries?.onRetry(0, 0) }
+                if failures > 0 { await CatalogRequestContext.resolution?.onRetry(0, 0) }
                 return data
             } catch {
                 try Task.checkCancellation()
                 failures += 1
                 let kind = RetryPolicy.classify(error)
-                if kind == .throttled { throttledUntil = clock.now.advanced(by: .seconds(120)) }
+                if speculative { throw error }
                 guard let delay = RetryPolicy.delay(afterFailure: failures, kind,
                           retryAfter: (error as NSError).userInfo["retryAfter"] as? Double),
-                      let retries = CatalogRequestContext.retries, await retries.take() else { throw error }
+                      let retries = CatalogRequestContext.resolution, await retries.take() else { throw error }
                 await retries.onRetry(failures + 1, kind == .throttled ? 2 : 3)
-                try await Task.sleep(for: delay)
+                // The shared start gate already waits for a throttle, including retries from other callers.
+                if kind != .throttled { try await Task.sleep(for: delay) }
             }
         }
     }

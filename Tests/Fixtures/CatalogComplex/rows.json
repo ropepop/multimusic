@@ -1,0 +1,276 @@
+[
+ {
+  "label": "1 Sympathy is a knife (feat. Ariana Grande) / 155",
+  "source": {
+   "id": "yHkCD0cOVG4",
+   "title": "Sympathy is a knife (feat. Ariana Grande)",
+   "artist": "Charli xcx",
+   "duration": 155
+  },
+  "expected": "1838410405",
+  "confidence": "metadataAndDuration",
+  "networkRequests": [
+   "search\tsong\tSympathy is a knife (feat. Ariana Grande) Charli xcx",
+   "search\tmusicArtist\tCharli xcx",
+   "lookup\tsong\t432942256"
+  ]
+ },
+ {
+  "label": "2 So I (feat. A. G. Cook) / 280",
+  "source": {
+   "id": "BLNiqU5JUWM",
+   "title": "So I (feat. A. G. Cook)",
+   "artist": "Charli xcx",
+   "duration": 280
+  },
+  "expected": "1767862966",
+  "confidence": "metadataAndDuration",
+  "networkRequests": [
+   "search\tsong\tSo I (feat. A. G. Cook) Charli xcx",
+   "search\tmusicArtist\tA. G. Cook",
+   "lookup\tsong\t744253464"
+  ]
+ },
+ {
+  "label": "3 CRANK IT TO THE MAX mashup / 173",
+  "source": {
+   "id": "OS9YVdpp7m8",
+   "title": "CRANK IT TO THE MAX (Slayyyter 'CRANK' x 'crank 2' mashup)",
+   "artist": "guguhstuff",
+   "duration": 173
+  },
+  "expected": "noCompatibleMetadata",
+  "confidence": "",
+  "networkRequests": [
+   "search\tsong\tCRANK IT TO THE MAX (Slayyyter 'CRANK' x 'crank 2' mashup) guguhstuff",
+   "search\tsong\tCRANK IT TO THE MAX (Slayyyter 'CRANK' x 'crank 2' mashup)",
+   "search\tmusicArtist\tguguhstuff",
+   "lookup\tsong\t1567400547"
+  ]
+ },
+ {
+  "label": "4 365 (feat. Shygirl) / 122",
+  "source": {
+   "id": "xev67pHOIIQ",
+   "title": "365 (feat. Shygirl)",
+   "artist": "Charli xcx",
+   "duration": 122
+  },
+  "expected": "1773518362",
+  "confidence": "metadataAndDuration",
+  "networkRequests": [
+   "search\tsong\t365 (feat. Shygirl) Charli xcx",
+   "search\tmusicArtist\tShygirl",
+   "lookup\tsong\t456494592"
+  ]
+ },
+ {
+  "label": "5 Club Classics Zephyr Extended Edit / 208",
+  "source": {
+   "id": "5tsIOM-ctE4",
+   "title": "Charli XCX - Club Classics (Satisfaction Remix) [Zephyr Extended Edit]",
+   "artist": "Zephyr",
+   "duration": 208
+  },
+  "expected": "noCompatibleMetadata",
+  "confidence": "",
+  "networkRequests": [
+   "search\tsong\tCharli XCX - Club Classics (Satisfaction Remix) [Zephyr Extended Edit] Zephyr",
+   "search\tsong\tCharli XCX - Club Classics (Satisfaction Remix) [Zephyr Extended Edit]",
+   "search\tmusicArtist\tZephyr",
+   "lookup\tsong\t268314014"
+  ]
+ },
+ {
+  "label": "6 CRANK GOES THE TROLLEY / 179",
+  "source": {
+   "id": "-HOxbFs7Qi8",
+   "title": "Slayyyter & Judy Garland - CRANK GOES THE TROLLEY",
+   "artist": "felipe.mp3",
+   "duration": 179
+  },
+  "expected": "noResults",
+  "confidence": "",
+  "networkRequests": [
+   "search\tsong\tSlayyyter & Judy Garland - CRANK GOES THE TROLLEY felipe.mp3",
+   "search\tsong\tSlayyyter & Judy Garland - CRANK GOES THE TROLLEY",
+   "search\tmusicArtist\tfelipe.mp3"
+  ]
+ },
+ {
+  "label": "7 Witch V Witch / 207",
+  "source": {
+   "id": "De_ikjXhzWE",
+   "title": "Charli XCX - Witch V Witch",
+   "artist": "fookoffvictoria",
+   "duration": 207
+  },
+  "expected": "noCompatibleMetadata",
+  "confidence": "",
+  "networkRequests": [
+   "search\tsong\tCharli XCX - Witch V Witch fookoffvictoria",
+   "search\tsong\tCharli XCX - Witch V Witch",
+   "search\tmusicArtist\tfookoffvictoria"
+  ]
+ },
+ {
+  "label": "E1 Everything is romantic (feat. Caroline Polachek) / 204",
+  "source": {
+   "id": "99dsnI6M-a4",
+   "title": "Everything is romantic (feat. Caroline Polachek)",
+   "artist": "Charli xcx",
+   "duration": 204
+  },
+  "expected": "1773518282",
+  "confidence": "metadataAndDuration",
+  "networkRequests": [
+   "search\tsong\tEverything is romantic (feat. Caroline Polachek) Charli xcx",
+   "search\tmusicArtist\tCharli xcx",
+   "lookup\tsong\t432942256"
+  ]
+ },
+ {
+  "label": "E2 Everything is romantic / 204",
+  "source": {
+   "id": "FTIvFD7TCVg",
+   "title": "Everything is romantic",
+   "artist": "Charli xcx",
+   "duration": 204
+  },
+  "expected": "1739080358",
+  "confidence": "metadataAndDuration",
+  "networkRequests": [
+   "search\tsong\tEverything is romantic Charli xcx"
+  ]
+ },
+ {
+  "label": "E3 Guess (feat. Billie Eilish) / 144",
+  "source": {
+   "id": "huGd4efgdPA",
+   "title": "Guess (feat. Billie Eilish)",
+   "artist": "Charli xcx",
+   "duration": 144
+  },
+  "expected": "1760420750",
+  "confidence": "metadataAndDuration",
+  "networkRequests": [
+   "search\tsong\tGuess (feat. Billie Eilish) Charli xcx"
+  ]
+ },
+ {
+  "label": "E4 Guess / 143",
+  "source": {
+   "id": "huGd4efgdPB",
+   "title": "Guess",
+   "artist": "Charli xcx",
+   "duration": 143
+  },
+  "expected": "1750469221",
+  "confidence": "metadataAndDuration",
+  "networkRequests": [
+   "search\tsong\tGuess Charli xcx"
+  ]
+ },
+ {
+  "label": "E5 Von dutch a. g. cook remix (feat. Addison Rae) / 158",
+  "source": {
+   "id": "mD5O1RzJeVI",
+   "title": "Von dutch a. g. cook remix (feat. Addison Rae)",
+   "artist": "Charli xcx",
+   "duration": 158
+  },
+  "expected": "1736230135",
+  "confidence": "metadataAndDuration",
+  "networkRequests": [
+   "search\tsong\tVon dutch a. g. cook remix (feat. Addison Rae) Charli xcx"
+  ]
+ },
+ {
+  "label": "E6 360 (feat. Robyn & Yung Lean) / 130",
+  "source": {
+   "id": "bvy6aox2Sgw",
+   "title": "360 (feat. Robyn & Yung Lean)",
+   "artist": "Charli xcx",
+   "duration": 130
+  },
+  "expected": "1767862944",
+  "confidence": "metadataAndDuration",
+  "networkRequests": [
+   "search\tsong\t360 (feat. Robyn & Yung Lean) Charli xcx"
+  ]
+ },
+ {
+  "label": "E7 I might say something stupid (feat. The 1975 & Jon Hopkins) / 251",
+  "source": {
+   "id": "MRUdd94gyos",
+   "title": "I might say something stupid (feat. The 1975 & Jon Hopkins)",
+   "artist": "Charli xcx",
+   "duration": 251
+  },
+  "expected": "1767862952",
+  "confidence": "metadataAndDuration",
+  "networkRequests": [
+   "search\tsong\tI might say something stupid (feat. The 1975 & Jon Hopkins) Charli xcx"
+  ]
+ },
+ {
+  "label": "E8 Sympathy is a knife / 152",
+  "source": {
+   "id": "S9s4Ckt-aKo",
+   "title": "Sympathy is a knife",
+   "artist": "Charli xcx",
+   "duration": 152
+  },
+  "expected": "noCompatibleMetadata",
+  "confidence": "",
+  "networkRequests": [
+   "search\tsong\tSympathy is a knife Charli xcx",
+   "search\tsong\tSympathy is a knife"
+  ]
+ },
+ {
+  "label": "E9 Sympathy is a knife (feat. Ariana Grande) / 155 explicit",
+  "source": {
+   "id": "jfL8Vu9PfW8",
+   "title": "Sympathy is a knife (feat. Ariana Grande)",
+   "artist": "Charli xcx",
+   "duration": 155,
+   "isExplicit": true
+  },
+  "expected": "1838410405",
+  "confidence": "metadataAndDuration",
+  "networkRequests": [
+   "search\tsong\tSympathy is a knife (feat. Ariana Grande) Charli xcx"
+  ]
+ },
+ {
+  "label": "E10 365 (feat. Shygirl) / - explicit",
+  "source": {
+   "id": "oslpP-s_w4E",
+   "title": "365 (feat. Shygirl)",
+   "artist": "Charli xcx",
+   "isExplicit": true
+  },
+  "expected": "1767863308",
+  "confidence": "metadataOnly",
+  "networkRequests": [
+   "search\tsong\t365 (feat. Shygirl) Charli xcx",
+   "search\tmusicArtist\tShygirl",
+   "lookup\tsong\t456494592"
+  ]
+ },
+ {
+  "label": "E11 Girl, so confusing (feat. Lorde) / 206",
+  "source": {
+   "id": "ptZ5GHduP8A",
+   "title": "Girl, so confusing (feat. Lorde)",
+   "artist": "Charli xcx",
+   "duration": 206
+  },
+  "expected": "1753115255",
+  "confidence": "metadataAndDuration",
+  "networkRequests": [
+   "search\tsong\tGirl, so confusing (feat. Lorde) Charli xcx"
+  ]
+ }
+]

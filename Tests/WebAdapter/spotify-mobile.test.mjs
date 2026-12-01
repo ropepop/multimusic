@@ -4,7 +4,8 @@ import { test } from "node:test";
 import vm from "node:vm";
 import { fixture, element } from "./dom-fixture.mjs";
 
-const source = readFileSync(new URL("../../Multimusic/Resources/Spotify.js", import.meta.url), "utf8");
+const source = readFileSync(new URL("../../Multimusic/Resources/Continuation.js", import.meta.url), "utf8") + "\n" +
+  readFileSync(new URL("../../Multimusic/Resources/Spotify.js", import.meta.url), "utf8");
 const firstID = "45vsoreF31oxkbKL9V7d3R", nextID = "5HR2slVri2Y9wyhSKDj9w6";
 const playlistID = "37i9dQZF1E8LNeh11GW481";
 
@@ -478,4 +479,237 @@ test("Spotify capture sends declared count and the 50-row cap", () => {
   assert.equal(selections(env)[0].tracks.length, 50);
   assert.equal(selections(env)[0].declaredCount, 153);
   assert.equal(selections(env)[0].capped, true);
+});
+
+test("Spotify continues after the captured occurrence in the original playlist only", () => {
+  const rows = [...Array.from({ length: 50 }, () => row()), row(nextID, "Next")];
+  const env = setup(rows);
+  env.collectionHeading.parentElement.querySelectorAll("span").at(-1).textContent = "51 songs";
+  env.window.Multimusic.applySnapshot({ ...env.initialSnapshot, pageVisit: "first" });
+  env.dispatch("click", env.originalPlay);
+  const batch = selections(env)[0];
+  assert.equal(batch.pageVisit, "first");
+  const request = { ...env.initialSnapshot, continueAfter: firstID, continuationBatch: batch.commandId };
+  const original = env.location.href;
+  env.location.href = "https://open.spotify.com/playlist/0123456789ABCDEFGHIJKL";
+  env.window.Multimusic.applySnapshot(request);
+  assert.equal(env.messages.some(m => m.type === "continuation"), false);
+  env.location.href = original;
+  env.window.Multimusic.applySnapshot(request);
+  assert.equal(env.messages.some(m => m.type === "continuation"), false);
+  env.window.Multimusic.applySnapshot({ ...env.initialSnapshot, pageVisit: "return" });
+  env.dispatch("click", env.originalPlay);
+  const fresh = selections(env).at(-1);
+  assert.equal(fresh.pageVisit, "return");
+  const newRequest = { ...request, pageVisit: "return", continuationBatch: fresh.commandId };
+  env.window.Multimusic.applySnapshot(newRequest);
+  env.window.Multimusic.applySnapshot(newRequest);
+  const offers = env.messages.filter(m => m.type === "continuation");
+  assert.equal(offers.length, 1);
+  assert.equal(offers[0].pageVisit, "return");
+  assert.deepEqual(offers[0].tracks.map(t => t.id), [nextID]);
+  assert.equal(offers[0].context.selectedOrdinal, 50);
+  assert.equal(offers[0].context.collectionID, playlistID);
+});
+
+test("Spotify continuation survives a replaced Play button on the same playlist", () => {
+  const env = setup([...Array.from({ length: 50 }, () => row()), row(nextID, "Next")]);
+  env.dispatch("click", env.originalPlay);
+  const [batch] = selections(env);
+  env.originalPlay.parentElement.replaceChild(
+    element("button", { "data-testid": "play-button", "aria-label": "Play" }), env.originalPlay);
+  env.window.Multimusic.applySnapshot({
+    ...env.initialSnapshot, continueAfter: batch.tracks.at(-1).id, continuationBatch: batch.commandId
+  });
+  const offers = env.messages.filter(message => message.type === "continuation");
+  assert.deepEqual(offers.flatMap(offer => offer.tracks.map(track => track.id)), [nextID]);
+});
+
+test("a fresh Spotify selection can continue when the visit update arrives just after Play", () => {
+  const env = setup([...Array.from({ length: 50 }, () => row()), row(nextID, "Next")]);
+  env.window.Multimusic.applySnapshot({ ...env.initialSnapshot, pageVisit: "first" });
+  const playlist = env.location.href;
+  env.location.href = "https://open.spotify.com/search";
+  env.location.href = playlist;
+  env.dispatch("popstate", env.window);
+
+  env.dispatch("click", env.originalPlay);
+  const [selection] = selections(env);
+  assert.equal(selection.pageURL, playlist);
+  assert.equal(selection.tracks.length, 50);
+  env.window.Multimusic.applySnapshot({ ...env.initialSnapshot, pageVisit: "returned" });
+  env.window.Multimusic.applySnapshot({
+    ...env.initialSnapshot, pageVisit: "returned", continueAfter: firstID, continuationBatch: selection.commandId
+  });
+
+  const offers = env.messages.filter(message => message.type === "continuation");
+  assert.deepEqual(offers.flatMap(offer => offer.tracks.map(track => track.id)), [nextID]);
+  assert.equal(offers[0].pageVisit, "returned");
+});
+
+test("Spotify browsing uses the album Play context and skips hidden or ambiguous albums and playlists", () => {
+  const env = setup([row()], { url: "https://open.spotify.com/intl-de/album/37i9dQZF1E8LNeh11GW481", collectionTitle: "Discovery" });
+  env.collection.setAttribute("data-context-uri", "spotify:album:37i9dQZF1E8LNeh11GW481");
+  assert.equal(env.window.Multimusic.browsedAlbum(), null, "a list identifier alone cannot verify the album heading");
+  env.entity.setAttribute("data-uri", "spotify:album:37i9dQZF1E8LNeh11GW481");
+  const context = env.window.Multimusic.browsedAlbum();
+  assert.equal(env.messages.length, 0);
+  env.dispatch("click", env.originalPlay);
+  assert.deepEqual(structuredClone(context), selections(env)[0].context);
+  env.document.visibilityState = "hidden";
+  assert.equal(env.window.Multimusic.browsedAlbum(), null);
+  env.document.visibilityState = "visible";
+  env.entity.appendChild(element("h1", {}, [], "A different album"));
+  assert.equal(env.window.Multimusic.browsedAlbum(), null);
+  assert.equal(setup([row()]).window.Multimusic.browsedAlbum(), null);
+});
+
+test("Spotify waits for the destination album entity after route changes", () => {
+  const env = setup([row()], { collectionTitle: "Previous playlist" });
+  const album = "0123456789ABCDEFGHIJKL";
+  env.entity.setAttribute("data-uri", "spotify:playlist:" + playlistID);
+  env.location.href = "https://open.spotify.com/album/" + album;
+  for (let read = 0; read < 3; read++) assert.equal(env.window.Multimusic.browsedAlbum(), null);
+  env.entity.setAttribute("data-uri", "spotify:album:" + playlistID);
+  assert.equal(env.window.Multimusic.browsedAlbum(), null);
+  env.entity.removeAttribute("data-uri");
+  assert.equal(env.window.Multimusic.browsedAlbum(), null);
+  const heading = env.entity.querySelector("h1");
+  heading.textContent = "";
+  heading.appendChild(element("a", { href: "/album/" + album }, [], "Compilation"));
+  assert.equal(env.window.Multimusic.browsedAlbum(), null, "the old playlist rows are still visible");
+  env.collection.replaceChild(row(nextID, "Album song").node, env.collection.children[0]);
+  assert.equal(env.window.Multimusic.browsedAlbum()?.collectionID, album);
+  assert.equal(env.messages.length, 0);
+});
+
+test("Spotify Play verifies the rendered collection after navigation, even after the visit is acknowledged", () => {
+  for (const [oldKind, newKind] of [["playlist", "album"], ["album", "playlist"], ["album", "album"], ["playlist", "playlist"]]) {
+    const destination = "0123456789ABCDEFGHIJKL";
+    const env = setup([row()], { url: `https://open.spotify.com/${oldKind}/${playlistID}` });
+    env.entity.setAttribute("data-uri", `spotify:${oldKind}:${playlistID}`);
+    const url = `https://open.spotify.com/${newKind}/${destination}`;
+    env.location.href = url;
+    env.dispatch("popstate", env.window);
+    env.window.Multimusic.applySnapshot({ ...env.initialSnapshot, revision: 2, deliveryId: 2, pageURL: url, pageVisit: "returned" });
+    for (const evidence of ["stale entity", "conflicting heading and control"]) {
+      if (evidence === "conflicting heading and control") {
+        env.entity.removeAttribute("data-uri");
+        env.collectionHeading.appendChild(element("a", { href: url }, [], "New collection"));
+        env.originalPlay.setAttribute("data-context-uri", `spotify:${oldKind}:${playlistID}`);
+      }
+      env.dispatch("click", env.originalPlay);
+      assert.equal(selections(env).length, 0, evidence);
+      assert.equal(env.messages.at(-1).status, "collectionUnverified");
+    }
+    env.originalPlay.removeAttribute("data-context-uri");
+    env.collection.replaceChild(row(nextID, "New song").node, env.collection.children[0]);
+    env.dispatch("click", env.originalPlay);
+    const [fresh] = selections(env);
+    assert.deepEqual(fresh.tracks.map(track => track.id), [nextID]);
+    assert.equal(fresh.context.collectionID, destination);
+    assert.equal(env.window.Multimusic.confirmSelection(fresh.commandId, url, "returned"), true);
+  }
+});
+
+test("Spotify continuation stops when a redraw supplies another collection's identity", () => {
+  const env = setup(Array.from({ length: 51 }, () => row()));
+  env.dispatch("click", env.originalPlay);
+  const [first] = selections(env);
+  env.entity.setAttribute("data-uri", "spotify:playlist:0123456789ABCDEFGHIJKL");
+  env.window.Multimusic.applySnapshot({ ...env.initialSnapshot, continueAfter: firstID, continuationBatch: first.commandId });
+  env.advance(10000);
+  assert.deepEqual(env.messages.filter(message => message.type === "continuation"), []);
+});
+
+test("a fresh Spotify document plays unlabelled collections and ignores conflicting hidden controls", () => {
+  const album = "2noRn2Aes5aoNVsU6iWThc";
+  for (const [kind, id] of [["album", album], ["playlist", playlistID]]) {
+    const env = setup([row(nextID, "Correct first track")], { url: `https://open.spotify.com/${kind}/${id}`, noMain: true });
+    assert.equal(env.entity.getAttribute("data-uri"), null);
+    env.dispatch("click", env.originalPlay);
+    assert.deepEqual(selections(env)[0].tracks.map(track => track.id), [nextID]);
+    assert.equal(selections(env)[0].context.collectionID, id);
+    const hidden = element("div", { "data-testid": "entity-play-button", "data-context-uri": "spotify:album:" + firstID },
+      [element("button", { "data-testid": "play-button", "aria-label": "Play" })]);
+    hidden.style.visibility = "hidden";
+    env.entity.children[0].children.unshift(hidden);
+    hidden.parentElement = env.entity.children[0];
+    env.originalPlay.setAttribute("data-context-uri", `spotify:${kind}:${id}`);
+    env.dispatch("click", env.originalPlay);
+    assert.equal(selections(env).length, 2);
+    if (kind === "album") assert.equal(env.window.Multimusic.browsedAlbum()?.selectedSourceID, nextID);
+  }
+});
+
+test("a hidden destination button cannot authorize the old visible collection or warm its album", () => {
+  const album = "0123456789ABCDEFGHIJKL";
+  const env = setup([row()], { collectionTitle: "Previous playlist" });
+  env.location.href = "https://open.spotify.com/album/" + album;
+  env.dispatch("popstate", env.window);
+  env.window.Multimusic.applySnapshot({ ...env.initialSnapshot, revision: 2, pageVisit: "new-album", pageURL: env.location.href });
+  const hidden = element("div", { hidden: "", "data-testid": "entity-play-button", "data-context-uri": "spotify:album:" + album });
+  const header = env.entity.children[0];
+  header.children.unshift(hidden);
+  hidden.parentElement = header;
+  env.originalPlay.setAttribute("data-context-uri", "spotify:playlist:" + playlistID);
+  env.dispatch("click", env.originalPlay);
+  assert.equal(selections(env).length, 0);
+  assert.equal(env.messages.at(-1).status, "collectionUnverified");
+  assert.equal(env.window.Multimusic.browsedAlbum(), null);
+  env.originalPlay.setAttribute("data-context-uri", "spotify:album:" + album);
+  env.dispatch("click", env.originalPlay);
+  assert.equal(selections(env).length, 1, "Play accepts a visible destination without a conflicting identifier");
+  assert.equal(env.window.Multimusic.browsedAlbum(), null);
+  env.messages.length = 0;
+  env.collection.replaceChild(row(nextID).node, env.collection.children[0]);
+  env.collection.setAttribute("data-context-uri", "spotify:playlist:" + playlistID);
+  env.dispatch("click", env.originalPlay);
+  assert.equal(selections(env).length, 0, "the visible list belongs to a different collection");
+  env.collection.setAttribute("data-context-uri", "spotify:album:" + album);
+  env.dispatch("click", env.originalPlay);
+  assert.deepEqual(selections(env)[0].tracks.map(track => track.id), [nextID]);
+});
+
+test("a visible track identifier can contradict the current address even when its Play button matches", () => {
+  const env = setup([], { url: "https://open.spotify.com/track/" + firstID, detail: {} });
+  const heading = env.document.querySelector("h1");
+  const link = element("a", { href: "/track/" + firstID }, [], heading.textContent);
+  heading.textContent = "";
+  heading.appendChild(link);
+  env.location.href = "https://open.spotify.com/track/" + nextID;
+  env.originalPlay.setAttribute("data-context-uri", "spotify:track:" + nextID);
+  env.dispatch("click", env.originalPlay);
+  assert.equal(selections(env).length, 0);
+  assert.equal(env.messages.at(-1).status, "trackUnverified");
+  link.setAttribute("href", "/track/" + nextID);
+  link.textContent = "New song";
+  env.dispatch("click", env.originalPlay);
+  assert.deepEqual(selections(env)[0].tracks.map(track => [track.id, track.title]), [[nextID, "New song"]]);
+});
+
+test("album warm-up waits when the row href and album ID change before the visible title", () => {
+  const album = "0123456789ABCDEFGHIJKL";
+  const env = setup([row()], { collectionTitle: "Previous playlist title" });
+  env.location.href = "https://open.spotify.com/album/" + album;
+  env.dispatch("popstate", env.window);
+  env.entity.setAttribute("data-uri", "spotify:album:" + album);
+  env.collection.querySelector('a[href*="/track/"]').setAttribute("href", "/track/" + nextID);
+  assert.equal(env.window.Multimusic.browsedAlbum(), null);
+  env.collectionHeading.textContent = "Destination album";
+  assert.equal(env.window.Multimusic.browsedAlbum()?.title, "Destination album");
+});
+
+test("anonymous Play preserves a loaded list across a URL change until a visible identifier conflicts", () => {
+  const album = "0123456789ABCDEFGHIJKL";
+  const env = setup([row()], { collectionTitle: "Collection" });
+  env.location.href = "https://open.spotify.com/album/" + album;
+  env.dispatch("popstate", env.window);
+  env.dispatch("click", env.originalPlay);
+  assert.deepEqual(selections(env)[0].tracks.map(track => track.id), [firstID]);
+  assert.equal(env.window.Multimusic.browsedAlbum(), null);
+  env.collectionHeading.appendChild(element("a", { href: "/playlist/" + playlistID }, [], "Collection"));
+  env.dispatch("click", env.originalPlay);
+  assert.equal(selections(env).length, 1);
+  assert.equal(env.messages.at(-1).status, "collectionUnverified");
 });

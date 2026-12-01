@@ -1,11 +1,12 @@
 import Foundation
+import Darwin
 import Security
 
 /// Cooperating apps must hold this durable lock until their actual native request settles.
 @MainActor
 final class SharedPlaybackOwnership {
     enum State: String, Codable, Sendable { case active, cleared, completed, uncertain }
-    enum Mode { case replacement, ownedMutation, clear(takeover: Bool) }
+    enum Mode { case replacement, continuation(revision: UUID, fence: UUID, userInitiated: Bool = false), ownedMutation, clear(takeover: Bool), reset(UUID) }
     struct Record: Codable, Equatable, Sendable {
         let ownerBundleID: String
         let queueRevision: UUID
@@ -26,12 +27,19 @@ final class SharedPlaybackOwnership {
         let queueRevision: UUID?
         let emptyAndStopped: Bool
     }
+    private struct ResetRollback: Codable {
+        let owner: Record
+        let mutation: Data
+    }
     private struct Lock: Codable {
         let lease: Lease
         var nativeRequestStarted = false
         var cause: Cause
         var quarantinedAt: Date?
         var launchID: UUID?
+        var processID: pid_t?
+        var restoringOwner: Bool?
+        var resetRollback: ResetRollback?
 
         init(lease: Lease, nativeRequestStarted: Bool = false, cause: Cause = .callbackOutstanding,
              quarantinedAt: Date? = nil, launchID: UUID? = nil) {
@@ -40,8 +48,9 @@ final class SharedPlaybackOwnership {
             self.cause = cause
             self.quarantinedAt = quarantinedAt
             self.launchID = launchID
+            processID = getpid()
         }
-        private enum CodingKeys: CodingKey { case lease, nativeRequestStarted, cause, quarantinedAt, launchID }
+        private enum CodingKeys: CodingKey { case lease, nativeRequestStarted, cause, quarantinedAt, launchID, processID, restoringOwner, resetRollback }
         init(from decoder: Decoder) throws {
             let values = try decoder.container(keyedBy: CodingKeys.self)
             lease = try values.decode(Lease.self, forKey: .lease)
@@ -49,6 +58,9 @@ final class SharedPlaybackOwnership {
             cause = try values.decodeIfPresent(Cause.self, forKey: .cause) ?? .legacy
             quarantinedAt = try values.decodeIfPresent(Date.self, forKey: .quarantinedAt)
             launchID = try values.decodeIfPresent(UUID.self, forKey: .launchID)
+            processID = try values.decodeIfPresent(pid_t.self, forKey: .processID)
+            restoringOwner = try values.decodeIfPresent(Bool.self, forKey: .restoringOwner)
+            resetRollback = try values.decodeIfPresent(ResetRollback.self, forKey: .resetRollback)
         }
     }
     enum Failure: Error, Equatable {
@@ -79,6 +91,8 @@ final class SharedPlaybackOwnership {
         self.launchID = launchID ?? Self.processLaunchID
         self.now = now
     }
+
+    var allowsAutomaticContinuation: Bool { !privateKeychain }
 
     func snapshot() throws -> Record? { try read(Record.self, account: "owner") }
 
@@ -113,22 +127,56 @@ final class SharedPlaybackOwnership {
     }
 
     func begin(operationID: UUID, revision: UUID, mode: Mode, expectedFence: UUID? = nil, userTakeover: Bool = false) throws -> Lease {
+        if case .continuation(_, _, false) = mode, !allowsAutomaticContinuation { throw Failure.foreignOwner }
         let placeholder = Lease(ownerBundleID: ownerBundleID, queueRevision: revision, fence: UUID(),
                                 operationID: operationID, previousRecord: nil)
+        let resetID: UUID?
+        if case .reset(let id) = mode { resetID = id } else { resetID = nil }
         var tookOver = false
+        var resetRollback: ResetRollback?
         do {
             try acquire(Lock(lease: placeholder, launchID: launchID), account: "mutation", operationID: operationID)
         } catch Failure.busy {
-            guard userTakeover, let stale = try read(Lock.self, account: "mutation"),
-                  stale.nativeRequestStarted || stale.cause == .legacy,
-                  stale.cause != .callbackOutstanding || stale.launchID != launchID ||
-                    stale.quarantinedAt.map({ now().timeIntervalSince($0) >= 30 }) == true else { throw Failure.busy }
-            try release(account: "mutation", operationID: stale.lease.operationID)
-            try acquire(Lock(lease: placeholder, launchID: launchID), account: "mutation", operationID: operationID)
+            guard userTakeover, let stale = try read(Lock.self, account: "mutation") else { throw Failure.busy }
+            if try recoverAbandonedReset(stale) {
+                return try begin(operationID: operationID, revision: revision, mode: mode, expectedFence: expectedFence, userTakeover: userTakeover)
+            }
+            guard resetID == nil || resetID == stale.lease.operationID else { throw Failure.staleLease }
+            if isOrphanedReservation(stale) {
+                // Atomically own recovery before undoing a provisional owner. A second crash can resume this rollback.
+                let published = try snapshot()
+                let previous = stale.restoringOwner == true || published?.operationID == stale.lease.operationID
+                    ? stale.lease.previousRecord : published
+                let claim = Lease(ownerBundleID: ownerBundleID, queueRevision: revision, fence: placeholder.fence,
+                                  operationID: operationID, previousRecord: previous)
+                var recovery = Lock(lease: claim, launchID: launchID)
+                recovery.restoringOwner = true
+                try update(recovery, account: "mutation", operationID: stale.lease.operationID, newOperationID: operationID)
+                if let previous { try write(previous, account: "owner") }
+                else { try remove(account: "owner") }
+            } else {
+                // A dispatched request is still in flight until its writer records an uncertain outcome.
+                let quarantined = try snapshot() == record(for: stale.lease, state: .uncertain)
+                let confirmedInterruptedReset = resetID != nil && stale.nativeRequestStarted && writerIsGone(stale)
+                guard confirmedInterruptedReset || (quarantined && (stale.nativeRequestStarted || stale.cause == .legacy) &&
+                    (stale.cause != .callbackOutstanding || stale.launchID != launchID ||
+                     stale.quarantinedAt.map { now().timeIntervalSince($0) >= 30 } == true)) else { throw Failure.busy }
+                var reservation = Lock(lease: placeholder, launchID: launchID)
+                if let resetID {
+                    guard let owner = try snapshot(), owner.operationID == resetID else { throw Failure.staleLease }
+                    resetRollback = ResetRollback(owner: owner, mutation: try JSONEncoder().encode(stale))
+                    reservation.resetRollback = resetRollback
+                }
+                try update(reservation, account: "mutation", operationID: stale.lease.operationID, newOperationID: operationID)
+            }
             tookOver = true
         }
         do {
-            let previous = try snapshot()
+            var previous = try snapshot()
+            if let resetID {
+                guard previous?.operationID == resetID, tookOver || previous?.state == .uncertain else { throw Failure.staleLease }
+                previous?.state = .uncertain
+            }
             guard previous?.state != .uncertain || userTakeover else { throw Failure.nativeRequestUnsettled }
             let owns = previous?.ownerBundleID == ownerBundleID && previous?.queueRevision == revision &&
                 expectedFence != nil && previous?.fence == expectedFence
@@ -138,10 +186,20 @@ final class SharedPlaybackOwnership {
             case .replacement:
                 fence = UUID()
                 state = .active
+            case .continuation(let revision, let previousFence, _):
+                guard previous?.ownerBundleID == ownerBundleID, previous?.queueRevision == revision,
+                      previous?.fence == previousFence, previous?.state == .active || previous?.state == .completed else {
+                    throw Failure.foreignOwner
+                }
+                fence = UUID()
+                state = .active
             case .ownedMutation:
                 guard owns, previous?.state == .active else { throw Failure.foreignOwner }
                 fence = previous!.fence
                 state = .active
+            case .reset:
+                fence = UUID()
+                state = .cleared
             case .clear(let takeover):
                 guard owns || takeover else { throw Failure.foreignOwner }
                 fence = owns && !tookOver ? previous!.fence : UUID()
@@ -149,36 +207,99 @@ final class SharedPlaybackOwnership {
             }
             let lease = Lease(ownerBundleID: ownerBundleID, queueRevision: revision, fence: fence,
                               operationID: operationID, previousRecord: previous)
-            try update(Lock(lease: lease, launchID: launchID), account: "mutation", operationID: operationID)
+            var reservation = Lock(lease: lease, launchID: launchID)
+            reservation.resetRollback = resetRollback
+            try update(reservation, account: "mutation", operationID: operationID)
             try write(record(for: lease, state: state), account: "owner")
             return lease
         } catch {
-            // A failed preflight has not touched Music or published a usable lease.
-            _ = try? release(account: "mutation", operationID: operationID)
+            if let resetRollback { try restoreInterrupted(resetRollback, operation: operationID) }
+            else { _ = try? release(account: "mutation", operationID: operationID) }
             throw error
         }
     }
 
-    func verify(_ lease: Lease) throws {
+    private func isOrphanedReservation(_ lock: Lock) -> Bool {
+        !lock.nativeRequestStarted && lock.cause != .legacy && writerIsGone(lock)
+    }
+
+    private func restoreInterrupted(_ old: ResetRollback, operation: UUID) throws {
+        let original = try JSONDecoder().decode(Lock.self, from: old.mutation)
+        guard original.lease.operationID == old.owner.operationID, original.resetRollback == nil else { throw Failure.corrupt }
+        try write(old.owner, account: "owner")
+        try update(original, account: "mutation", operationID: operation, newOperationID: original.lease.operationID)
+    }
+
+    private func recoverAbandonedReset(_ lock: Lock) throws -> Bool {
+        guard let old = lock.resetRollback, isOrphanedReservation(lock) else { return false }
+        let claim = Lease(ownerBundleID: ownerBundleID, queueRevision: lock.lease.queueRevision, fence: UUID(),
+                          operationID: UUID(), previousRecord: nil)
+        var recovery = Lock(lease: claim, launchID: launchID)
+        recovery.resetRollback = old
+        try update(recovery, account: "mutation", operationID: lock.lease.operationID, newOperationID: claim.operationID)
+        try restoreInterrupted(old, operation: claim.operationID)
+        return true
+    }
+
+    func interruptedRequest() throws -> UUID? {
+        guard let lock = try read(Lock.self, account: "mutation") else { return nil }
+        if try recoverAbandonedReset(lock) { return try interruptedRequest() }
+        guard lock.nativeRequestStarted,
+              writerIsGone(lock), try snapshot()?.operationID == lock.lease.operationID else { return nil }
+        return lock.lease.operationID
+    }
+
+    private func writerIsGone(_ lock: Lock) -> Bool {
+        if let pid = lock.processID, pid > 0 {
+            return kill(pid, 0) == -1 && errno == ESRCH
+        }
+        #if os(iOS)
+        // Older journals recorded launches only. Each app has one main iOS process.
+        return lock.lease.ownerBundleID == ownerBundleID && lock.launchID != nil && lock.launchID != launchID
+        #else
+        return false
+        #endif
+    }
+
+    @discardableResult
+    func verify(_ lease: Lease) throws -> Record {
         _ = try matchingLock(lease)
         guard let current = try snapshot(), current.ownerBundleID == lease.ownerBundleID,
               current.queueRevision == lease.queueRevision, current.fence == lease.fence,
               current.operationID == lease.operationID else { throw Failure.staleLease }
+        return current
     }
 
-    /// Call before the first native mutation, even when it has no completion callback.
+    func verifyWritable(_ lease: Lease) throws {
+        guard try verify(lease).state != .uncertain else { throw Failure.nativeRequestUnsettled }
+    }
+
+    /// Call immediately before each native mutation, even when it has no completion callback.
     func markNativeRequest(_ lease: Lease, callbackOutstanding: Bool = false) throws {
-        try verify(lease)
+        try verifyWritable(lease)
         var lock = try matchingLock(lease)
         lock.nativeRequestStarted = true
+        lock.resetRollback = nil
         lock.cause = callbackOutstanding ? .callbackOutstanding : .unobservedTransport
         lock.quarantinedAt = lock.quarantinedAt ?? now()
         try update(lock, account: "mutation", operationID: lease.operationID)
     }
 
+    func callbackReturned(_ lease: Lease) throws {
+        var lock = try matchingLock(lease)
+        guard lock.nativeRequestStarted else { throw Failure.nativeRequestUnsettled }
+        lock.cause = .unobservedTransport
+        try update(lock, account: "mutation", operationID: lease.operationID)
+    }
+
     func cancelBeforeMutation(_ lease: Lease) throws {
         try verify(lease)
-        guard try !matchingLock(lease).nativeRequestStarted else { throw Failure.nativeRequestUnsettled }
+        let lock = try matchingLock(lease)
+        guard !lock.nativeRequestStarted else { throw Failure.nativeRequestUnsettled }
+        if let old = lock.resetRollback {
+            try restoreInterrupted(old, operation: lease.operationID)
+            return
+        }
         if let previous = lease.previousRecord { try write(previous, account: "owner") }
         else { try remove(account: "owner") }
         try release(account: "mutation", operationID: lease.operationID)
@@ -190,13 +311,25 @@ final class SharedPlaybackOwnership {
         try verify(lease)
         guard state != .uncertain else { throw Failure.nativeRequestUnsettled }
         let settled = record(for: lease, state: state)
-        try write(settled, account: "owner")
-        try release(account: "mutation", operationID: lease.operationID)
+        // A late receipt and an explicit takeover can race for the same quarantined request.
+        // Claim the lock before publishing the receipt so only the winner can change the owner.
+        let receipt = Lease(ownerBundleID: ownerBundleID, queueRevision: lease.queueRevision, fence: lease.fence,
+                            operationID: UUID(), previousRecord: nil)
+        let original = try matchingLock(lease)
+        try update(Lock(lease: receipt, launchID: launchID), account: "mutation", operationID: lease.operationID,
+                   newOperationID: receipt.operationID)
+        do { try write(settled, account: "owner") }
+        catch {
+            try update(original, account: "mutation", operationID: receipt.operationID, newOperationID: lease.operationID)
+            throw error
+        }
+        try release(account: "mutation", operationID: receipt.operationID)
         return settled
     }
 
     func quarantine(_ lease: Lease, cause: Cause = .unobservedTransport) throws {
         try verify(lease)
+        if try snapshot()?.state == .uncertain { return }
         var lock = try matchingLock(lease)
         lock.nativeRequestStarted = true
         lock.cause = cause
@@ -325,8 +458,9 @@ final class SharedPlaybackOwnership {
         guard status == errSecSuccess else { throw Failure.unavailable(status) }
     }
 
-    private func update<T: Encodable>(_ value: T, account: String, operationID: UUID) throws {
-        let attributes = [kSecValueData as String: try JSONEncoder().encode(value)]
+    private func update<T: Encodable>(_ value: T, account: String, operationID: UUID, newOperationID: UUID? = nil) throws {
+        var attributes = [kSecValueData as String: try JSONEncoder().encode(value)]
+        if let newOperationID { attributes[kSecAttrGeneric as String] = Data(newOperationID.uuidString.utf8) }
         let status = SecItemUpdate(try query(account, operationID: operationID) as CFDictionary, attributes as CFDictionary)
         guard status != errSecItemNotFound else { throw Failure.staleLease }
         guard status == errSecSuccess else { throw Failure.unavailable(status) }

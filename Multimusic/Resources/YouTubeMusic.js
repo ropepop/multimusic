@@ -4,7 +4,8 @@
   const ROW = "ytmusic-responsive-list-item-renderer, ytmusic-two-row-item-renderer, ytmusic-card-shelf-renderer";
   const PLAYER_ROW = `${ROW},ytmusic-player-queue-item`;
   const PAGE = "ytmusic-browse-response, ytmusic-browse-page, ytmusic-two-column-browse-results-renderer";
-  const MAX_TRACKS = 50;
+  const SHELF = "ytmusic-shelf-renderer,ytmusic-playlist-shelf-renderer";
+  const QUEUE = "ytmusic-player-queue";
   const PLAYER_ANY = "ytmusic-player-bar,ytmusic-player-page,ytmusic-player";
   const PLAYER = PLAYER_ANY;
   const ARTWORK = "ytmusic-miniplayer img.ytmusicTrackInfoThumbnail,ytmusic-player-bar img.image,ytmusic-player-page ytmusic-player-controls img.image,ytmusic-player #song-image img,ytmusic-player #song-video video.video-stream.html5-main-video";
@@ -28,6 +29,10 @@
   let collapseCandidate = null, collapseTimer = null;
   let token = null, sequence = 0, snapshot = null, renderPending = false, drag = null, lastStatus = null, touch = null;
   let roots = [], artwork = [], metadataLabels = [], rootsDirty = true, metadataDirty = true, controlsDirty = true, highlightedID = null, requestTimer = null, lastPaintedDelivery = null;
+  let rowsDirty = true, queueRoots = [], currentRadioRow = null;
+  let pendingStart = null, startTimer = null, clearRequests;
+  // Every tap that chooses music counts here, so an older Next reply cannot replace a newer choice.
+  let choices = 0;
   const progressViews = new Map();
   const requests = new Map();
   const sourceLinks = new Map();
@@ -121,8 +126,12 @@
   const metadataNodes = (root, selector) => playerNodes(root, selector).filter(node =>
     root.matches(`ytmusic-player-bar,ytmusic-player,${MINI_ROOT}`) || node.closest("ytmusic-player-controls"));
   // The video surface doubles as the collapsed player's artwork; it carries no labels or visible controls.
-  const artworkOnly = root => root.matches("ytmusic-player") && !deepQuery(root, CONTROL_TAGS).some(visible) &&
-    !playerNodes(root, CONTROLS).some(visible);
+  // The artwork surface's full-screen button, and the start overlay a video shows while playback is refused, are not its transport.
+  const SURFACE_ONLY = ".fullscreen-button,.ytp-large-play-button";
+  const surfaceControl = (node, root) => visible(node) && !closestDeep(node, SURFACE_ONLY, root);
+  const artworkOnly = root => root.matches("ytmusic-player") &&
+    !deepQuery(root, CONTROL_TAGS).some(node => surfaceControl(node, root)) &&
+    !playerNodes(root, CONTROLS).some(node => surfaceControl(node, root));
   const rowNodes = (row, selector) => [...row.querySelectorAll(selector)].filter(node => node.closest(PLAYER_ROW) === row);
   const send = payload => {
     if (payload.type === "selection") window.MultimusicQueueProbe?.capture();
@@ -388,6 +397,18 @@
 
   const requestID = () => typeof crypto === "object" && crypto.randomUUID ? crypto.randomUUID().replaceAll("-", "") :
     Array.from({ length: 32 }, () => Math.floor(Math.random() * 16).toString(16)).join("");
+  const capturedRows = new Map();
+  // The songs each batch handed to Music, to tell when Music is on the last of them.
+  const deliveredIDs = new Map();
+  const deliver = (batchID, ids) => {
+    if (deliveredIDs.size >= 4) deliveredIDs.delete(deliveredIDs.keys().next().value);
+    deliveredIDs.set(batchID, ids);
+  };
+  const batches = window.MultimusicBatches(trackFromRow, rowID, send, requestID, (batchID, occurrences) => {
+    if (capturedRows.size >= 2) capturedRows.delete(capturedRows.keys().next().value);
+    capturedRows.set(batchID, occurrences);
+    deliver(batchID, occurrences.map(({ id }) => id));
+  });
   const playIcon = (playing, large) => large ? playing ?
     "M12 10h4v16h-4zM20 10h4v16h-4z" : "M12 10v16l14-8z" : playing ?
     "M7 3a1 1 0 0 0-1 1v16a1 1 0 0 0 2 0V4a1 1 0 0 0-1-1Zm10 0a1 1 0 0 0-1 1v16a1 1 0 0 0 2 0V4a1 1 0 0 0-1-1Z" :
@@ -468,11 +489,10 @@
     }));
   }
 
-  function submit(payload) {
+  function submit(payload, commandId = requestID(), local = {}) {
     if (requests.size >= 32) { status("controlTimedOut"); return false; }
-    const commandId = requestID();
     startTiming(commandId, payload);
-    requests.set(commandId, { payload: { ...payload, commandId }, sent: now(), started: now(), attempts: 1 });
+    requests.set(commandId, { ...local, payload: { ...payload, commandId }, sent: now(), started: now(), attempts: 1 });
     if (["play", "pause"].includes(payload.command)) toggleParity = payload.command === "play";
     else if (payload.type === "selection") toggleParity = null;
     send(requests.get(commandId).payload);
@@ -514,7 +534,7 @@
       }
       requests.delete(value.commandId);
       if (![...requests.values()].some(({ payload }) => ["play", "pause"].includes(payload.command))) toggleParity = snapshot?.state === "playing";
-      if (value.status === "rejected" && latest) {
+      if (value.status === "rejected" && latest && !(value.reason === "nativeNoChange" && request.atEnd && followNext(request.atEnd))) {
         const reasons = ["inactive", "unauthorized", "invalidSelection", "unmappedQueue", "awaitingNext", "cancelled", "nativeFailure", "nativeNoChange", "timedOut", "foreignPlayback", "noMatch", "cleared"];
         status(reasons.includes(value.reason) ? value.reason : "unsupported");
       }
@@ -587,7 +607,29 @@
     } catch { return null; }
   }
 
+  function radioIdentity(row) {
+    if (!row?.matches("ytmusic-player-queue-item") || !row.dispatchEvent) return null;
+    const attribute = "data-multimusic-radio";
+    row.removeAttribute(attribute);
+    row.dispatchEvent(new Event("multimusic-read-radio", { bubbles: true }));
+    const value = row.getAttribute(attribute);
+    row.removeAttribute(attribute);
+    if (!value) return null;
+    const match = /^([\w-]{11}) (RD[\w-]{1,254}) (RD[\w-]{1,254})$/.exec(value);
+    return match ? { id: match[1], list: match[2], refinement: match[3] } : { invalid: true };
+  }
+
   function queueSourceURL(row, linkedURL) {
+    const radio = radioIdentity(row);
+    if (radio) {
+      if (radio.invalid || (linkedURL && linkedURL.searchParams.get("v") !== radio.id) ||
+          [...row.querySelectorAll('a[href*="watch"]')].some(link => {
+            const url = watchURL(link);
+            return !url || url.searchParams.get("v") !== radio.id ||
+              (url.searchParams.has("list") && url.searchParams.get("list") !== radio.list);
+          })) return null;
+      linkedURL = new URL(`https://music.youtube.com/watch?v=${radio.id}&list=${radio.list}`);
+    }
     const images = [...row.querySelectorAll("img")];
     const ids = new Set(linkedURL ? [linkedURL.searchParams.get("v")] : []);
     for (const image of images) {
@@ -614,12 +656,21 @@
     return linkedURL || new URL(`https://music.youtube.com/watch?v=${[...ids][0]}`);
   }
 
+  function rowURL(row, linked = watchURL(row.querySelector('.title a[href*="watch"],.song-title a[href*="watch"]') ||
+    rowNodes(row, 'a[href*="watch"]')[0])) {
+    return row.matches("ytmusic-player-queue-item") ? queueSourceURL(row, linked) : linked;
+  }
+
+  function rowID(row) {
+    return rowURL(row)?.searchParams.get("v") ?? null;
+  }
+
   function trackFromRow(row) {
     const queueItem = row.matches("ytmusic-player-queue-item");
     const titleNode = rowNodes(row, queueItem ? ".song-title,.title" : ".title")[0];
     const anchor = titleNode?.querySelector('a[href*="watch"]') || rowNodes(row, 'a[href*="watch"]')[0];
     const linkedURL = watchURL(anchor);
-    const url = queueItem ? queueSourceURL(row, linkedURL) : linkedURL;
+    const url = rowURL(row, linkedURL);
     if (!url) return null;
     const title = text(titleNode) || anchor?.getAttribute("title")?.trim() || text(anchor);
     const cardSubtitles = row.matches("ytmusic-card-shelf-renderer") ? rowNodes(row, ".subtitle-container yt-formatted-string.subtitle")
@@ -664,43 +715,91 @@
       ...(duration > 0 && duration <= 86400 ? { duration } : {}), ...(explicit ? { isExplicit: true } : {}) };
   }
 
-  function selectRow(row) {
+  const ALBUM_HEADER = 'ytmusic-responsive-header-renderer[is-album-detail-page]';
+
+  function albumDetails(header) {
+    const title = text(header.querySelector(".title"));
+    const artist = [...header.querySelectorAll('.strapline-text a[href^="channel/"]')].map(text).filter(Boolean).join(" & ");
+    return title && title.length <= 500 && artist && artist.length <= 500 ? { kind: "album", title, artist } : null;
+  }
+
+  function browsedAlbum() {
+    if (!token || document.visibilityState === "hidden") return null;
+    const url = new URL(location.href);
+    if (url.pathname !== "/playlist" && !url.pathname.startsWith("/browse/")) return null;
+    const headers = [...document.querySelectorAll(ALBUM_HEADER)].filter(visible);
+    if (headers.length !== 1) return null;
+    const details = albumDetails(headers[0]);
+    const page = headers[0].closest(PAGE);
+    if (!details || !page) return null;
+    const firstRows = [...page.querySelectorAll(SHELF)].filter(visible)
+      .map(shelf => [...shelf.querySelectorAll(ROW)].find(visible))
+      .filter(row => row?.matches("[is-album-detail-page]") && row.closest(PAGE) === page);
+    if (firstRows.length !== 1) return null;
+    const row = firstRows[0];
+    const track = trackFromRow(row), link = rowURL(row);
+    const list = link?.searchParams.get("list");
+    if (!track || link?.searchParams.get("v") !== track.id || !list || list.startsWith("RD") ||
+        (url.pathname === "/playlist" && url.searchParams.get("list") !== list)) return null;
+    return { provider: "youtubeMusic", ...details, collectionID: list, selectedSourceID: track.id, selectedOrdinal: 0 };
+  }
+
+  function selectRow(row, mounted = false, waited = {}, automixOf = null) {
+    stopStart();
     const selected = trackFromRow(row);
     if (!selected) { status("unreadable"); return; }
     const queueItem = row.matches("ytmusic-player-queue-item");
     const documentURL = queueItem ? watchURL(location.href) : null;
+    const radio = queueItem && radioIdentity(row);
     const selectedURL = watchURL(rowNodes(row, 'a[href*="watch"]').find(link => watchURL(link)?.searchParams.get("v") === selected.id)) ||
       (documentURL?.searchParams.get("list")?.startsWith("RD") ? documentURL : null);
-    const list = selectedURL?.searchParams.get("list");
+    const list = radio?.refinement || selectedURL?.searchParams.get("list") || documentURL?.searchParams.get("list");
     const page = row.closest(PAGE);
-    const header = page?.querySelector('ytmusic-responsive-header-renderer[is-album-detail-page]');
+    const header = page?.querySelector(ALBUM_HEADER);
     const path = new URL(location.href).pathname;
     const album = row.matches('[is-album-detail-page]') && visible(header);
-    // shortcut: only an ordered rendered collection is handed over; radio and search start with one song.
-    const collection = row.closest("ytmusic-shelf-renderer, ytmusic-playlist-shelf-renderer");
-    const rows = collection && list && !list.startsWith("RD") && (path === "/playlist" || album)
-      ? [...collection.querySelectorAll(ROW)].filter(visible) : [row];
-    const start = Math.max(0, rows.indexOf(row));
-    const tracks = [];
-    let omitted = 0;
-    for (const candidate of rows.slice(start, start + MAX_TRACKS)) {
-      const candidateURL = watchURL(candidate.querySelector('.title a[href*="watch"]') || candidate.querySelector('a[href*="watch"]'));
-      if (candidate !== row && candidateURL && candidateURL.searchParams.get("list") !== list) break;
-      const track = trackFromRow(candidate);
-      if (track) tracks.push(track); else omitted++;
-    }
+    const collection = row.closest(SHELF);
+    const queue = row.closest(QUEUE);
+    const ordered = collection && list && !list.startsWith("RD") && (path === "/playlist" || album);
+    let scope = ordered ? collection : queue;
+    const pageURL = location.href;
+    // A collapsed Up next stays mounted inside the open player page.
+    const shown = node => mounted || visible(node);
+    const readRows = () => scope?.isConnected && shown(scope) && location.href === pageURL
+      ? (ordered ? [...scope.querySelectorAll(ROW)] : queueItems(scope)).filter(shown) : [];
+    let rows = scope ? readRows() : [row];
+    const start = rows.indexOf(row);
+    if (start < 0) { status("unreadable"); return; }
+    const belongs = candidate => {
+      if (!ordered) {
+        if (!scope?.matches(QUEUE) || candidate.closest(QUEUE) !== scope || location.href !== pageURL) return false;
+        if (radio) return radioIdentity(candidate)?.refinement === radio.refinement;
+        const pageList = watchURL(pageURL)?.searchParams.get("list");
+        if (pageList && pageList !== list) return false;
+        return [...candidate.querySelectorAll('a[href*="watch"]')].every(link => {
+          const url = watchURL(link);
+          return url && (!url.searchParams.has("list") || url.searchParams.get("list") === list);
+        });
+      }
+      const url = rowURL(candidate);
+      return !url || url.searchParams.get("list") === list;
+    };
+    const batch = ordered || radio ? batches.capture(rows, start, belongs) : { tracks: [selected], omitted: 0, indices: [start] };
+    const { tracks, omitted } = batch;
+    if (radio && tracks[0]?.id !== selected.id) { status("unreadable"); return; }
     lastStatus = null;
     const context = { provider: "youtubeMusic", kind: list?.startsWith("RD") ? "radio" : path === "/search" ? "search" :
       path === "/" ? "home" : path === "/watch" ? "watch" : "unknown", selectedSourceID: selected.id };
     if (start < 10000) context.selectedOrdinal = start;
-    if (list && !list.startsWith("RD") && /^[A-Za-z0-9_-]{1,256}$/.test(list)) context.collectionID = list;
+    if (list && /^[A-Za-z0-9_-]{1,256}$/.test(list)) context.collectionID = list;
     if (album) {
-      const title = text(header.querySelector(".title"));
-      const artist = [...header.querySelectorAll('.strapline-text a[href^="channel/"]')].map(text).filter(Boolean).join(" & ");
-      if (title && title.length <= 500 && artist && artist.length <= 500) Object.assign(context, { kind: "album", title, artist });
+      Object.assign(context, albumDetails(header));
     } else if (path === "/playlist" && list && !list.startsWith("RD") && collection) context.kind = "playlist";
     else if (row.closest("ytmusic-search-page")) context.kind = "search";
     else if (row.closest("ytmusic-home-page")) context.kind = "home";
+    // A lone song YouTube opened without showing its automix yet names that automix, so the queue can follow it.
+    const late = !!automixOf && !scope && rows.length === 1 && path === "/watch" && watchURL(pageURL)?.searchParams.get("v") === automixOf;
+    if (late) { context.kind = "radio"; context.collectionID = "RDAMVM" + automixOf; }
     if (context.kind === "album") {
       const pageURL = new URL(location.href);
       for (const track of tracks) sourceAlbums.set(track.id, { title: context.title, href: pageURL.pathname + pageURL.search });
@@ -710,9 +809,177 @@
         .map(text).join(" ").matchAll(/\b([\d,]+)\s+(?:songs|tracks)\b/gi)])
       .map(match => Number(match[1].replace(/[, ]/g, ""))).filter(value => Number.isSafeInteger(value) && value > 0 && value <= 1000000);
     const declaredCount = context.kind === "playlist" || context.kind === "album" ? [...new Set(counts)].length === 1 ? counts[0] : null : null;
-    const capped = rows.length - start > MAX_TRACKS || (tracks.length + omitted === MAX_TRACKS && declaredCount > rows.length);
-    submit({ type: "selection", tracks: tracks.length ? tracks : [selected], omitted, context, capped,
-      ...(declaredCount ? { declaredCount } : {}) });
+    const capped = !!(ordered || radio) && (rows.length - start > 50 || (tracks.length + omitted === 50 && declaredCount > rows.length));
+    const commandId = requestID();
+    if (!scope && !late && ["radio", "watch"].includes(context.kind) && path === "/watch") {
+      const queues = [...document.querySelectorAll(QUEUE)].filter(visible);
+      if (queues.length === 1) {
+        const queueRows = queueItems(queues[0]).filter(visible);
+        const matches = queueRows.filter(item => rowURL(item)?.searchParams.get("v") === selected.id);
+        if (matches.length === 1) {
+          scope = queues[0];
+          rows = queueRows;
+          batch.indices = [queueRows.indexOf(matches[0])];
+          if (batch.indices[0] < 10000) context.selectedOrdinal = batch.indices[0];
+          else delete context.selectedOrdinal;
+        }
+      }
+    }
+    if (!submit({ type: "selection", pageURL, pageVisit: batches.select(commandId), tracks, omitted, context, capped, ...(declaredCount ? { declaredCount } : {}), ...waited }, commandId)) return;
+    batches.clear();
+    deliver(commandId, tracks.map(({ id }) => id));
+    if (scope && ["album", "playlist", "radio", "watch"].includes(context.kind)) {
+      batches.remember(commandId, context, batch, rows, readRows, belongs, declaredCount);
+    } else if (late) batches.remember(commandId, context, batch, rows, lateAutomix(row, automixOf, pageURL), () => true);
+  }
+
+  // The automix YouTube shows after a lone song, read while that song's page stays open. Music asks for it at the song.
+  function lateAutomix(row, id, pageURL) {
+    return () => {
+      if (location.href !== pageURL || !row.isConnected || autoplayOff()) return [];
+      const items = queueItems(playerQueue());
+      const mix = items.filter(item => item.closest("#automix-contents"));
+      const after = mix.length ? mix : radioIdentity(items[0])?.id === id ? items.slice(1) : [];
+      const refinement = radioIdentity(after[0])?.refinement;
+      if (!refinement) return [];
+      const end = after.findIndex(item => radioIdentity(item)?.refinement !== refinement);
+      return [row, ...(end < 0 ? after : after.slice(0, end))];
+    };
+  }
+
+  // A row after Music's song in the same list Music's song was in at the Next tap.
+  function sameList(next, row) {
+    const refinement = radioIdentity(row)?.refinement;
+    return !!refinement && (next.refinement == null || refinement === next.refinement);
+  }
+
+  // Music's song in the page's Up next, by position: the row this page delivered while it still shows that song,
+  // else the one row (or the playing row) with its ID.
+  function currentQueueRow({ current, batch, offset }) {
+    const items = queueItems(playerQueue());
+    const delivered = capturedRows.get(batch)?.[offset]?.row;
+    let at = delivered && rowID(delivered) === current ? items.indexOf(delivered) : -1;
+    if (at < 0) {
+      const matches = items.flatMap((item, index) => rowID(item) === current ? [index] : []);
+      at = matches.length === 1 ? matches[0] : matches.find(index => items[index].hasAttribute("selected")) ?? -1;
+    }
+    return { items, at };
+  }
+
+  // Signed in, each Up next row is a Song/Video wrapper holding the recording YouTube shows and its hidden counterpart.
+  function counterpart(item) {
+    const wrapper = item.closest("ytmusic-playlist-panel-video-wrapper-renderer");
+    if (!wrapper) return false;
+    let slot = item;
+    while (slot.parentElement && slot.parentElement !== wrapper) slot = slot.parentElement;
+    return slot.hidden === true || slot.getAttribute("hidden") !== null;
+  }
+
+  // Up next as one list: the queue, then YouTube's Autoplay suggestions, without hidden counterparts.
+  function queueItems(queue) {
+    return queue ? [...queue.querySelectorAll("ytmusic-player-queue-item")].filter(item => !counterpart(item)) : [];
+  }
+
+  // The one Up next inside the player page, mounted even while the panel is closed.
+  function playerQueue() {
+    const queues = [...document.querySelectorAll(QUEUE)].filter(queue => queue.closest("ytmusic-player-page"));
+    return queues.length === 1 ? queues[0] : null;
+  }
+
+  // Music has nothing after its last song: continue with the page's Up next instead of stopping there.
+  function followNext(next) {
+    const { current, clears } = next;
+    // Only the latest choice counts: a newer tap, any navigation or a Clear or Reset since the Next tap ends it here.
+    if (next.choices !== choices || next.href !== location.href || clears !== clearRequests) return false;
+    const waited = Number.isSafeInteger(clears) ? { clearRequestsAtTap: clears } : {};
+    const { items, at } = currentQueueRow(next);
+    if (at >= 0 && sameList(next, items[at + 1])) {
+      stopStart();
+      selectRow(items[at + 1], true, waited);
+      return true;
+    }
+    // Otherwise, while the page plays the same song, let YouTube take its own next step and start from where it lands.
+    const url = watchURL(location.href);
+    if (url?.searchParams.get("v") !== current) return false;
+    const button = deepQuery(document, `${PLAYER_ANY},${MINI_ROOT}`).filter(visible)
+      .flatMap(root => deepQuery(root, NEXT)).find(visible);
+    const press = button?.querySelector?.("button") || button;
+    if (typeof press?.click !== "function") return false;
+    stopStart();
+    pendingStart = { kind: "next", next, from: current, list: url.searchParams.get("list") || "RDAMVM" + current, row: at,
+      at: now(), href: location.href, token, clears };
+    startTimer = setInterval(measure(checkStart), 100);
+    press.click();
+    return true;
+  }
+
+  // With Autoplay off, YouTube adds nothing after a lone song.
+  const autoplayOff = () => document.querySelector("ytmusic-player-page tp-yt-paper-toggle-button#automix")?.getAttribute("aria-pressed") === "false";
+
+  // A lone song outside Up next or an ordered collection. YouTube answers its tap with the song's own
+  // automix, so the site keeps the tap and the selection waits for that queue.
+  function singleStart(row) {
+    if (row.matches("ytmusic-player-queue-item") || !document.querySelector("ytmusic-player-page") || autoplayOff()) return null;
+    const track = trackFromRow(row);
+    const link = track && watchURL(rowNodes(row, 'a[href*="watch"]').find(link => watchURL(link)?.searchParams.get("v") === track.id));
+    const list = link?.searchParams.get("list");
+    return track && (!list || list.startsWith("RD")) ? track.id : null;
+  }
+
+  function stopStart() {
+    if (startTimer !== null) clearInterval(startTimer);
+    pendingStart = null; startTimer = null;
+  }
+
+  function awaitStart(row, id) {
+    if (pendingStart?.row === row && now() - pendingStart.at < 800) return;
+    stopStart();
+    pendingStart = { row, id, at: now(), href: location.href, token, clears: clearRequests };
+    startTimer = setInterval(measure(checkStart), 100);
+  }
+
+  // The tapped song at the head of the player's Up next, followed by its queue or Autoplay. The player page
+  // need not be open: from a minimised player YouTube can play a search result without staying on its page.
+  function startRow(id) {
+    const rows = queueItems(playerQueue());
+    const first = radioIdentity(rows[0]);
+    return first?.id === id && radioIdentity(rows[1])?.refinement === first.refinement ? rows[0] : null;
+  }
+
+  function checkStart() {
+    const pending = pendingStart;
+    if (!pending || !token || pending.token !== token) { stopStart(); return; }
+    if (pending.kind === "next") {
+      // Either the same page loaded its Up next, or YouTube moved to the row after Music's song in the same list.
+      const url = watchURL(location.href), id = url?.searchParams.get("v");
+      const { items, at } = currentQueueRow(pending.next);
+      let row = null, ended = pending.next.choices !== choices;
+      if (location.href === pending.href) row = at >= 0 && sameList(pending.next, items[at + 1]) ? items[at + 1] : null;
+      else if (id && id !== pending.from && url.searchParams.get("list") === pending.list) {
+        // The song YouTube left no longer reads as part of the new list, so its position from the Next tap is used.
+        const from = pending.row >= 0 ? [pending.row] : items.flatMap((item, index) => [pending.from, null].includes(rowID(item)) ? [index] : []);
+        row = from.map(index => items[index + 1]).find(item => radioIdentity(item)?.id === id && sameList(pending.next, item)) || null;
+      } else ended = true;
+      const waited = Number.isSafeInteger(pending.clears) ? { clearRequestsAtTap: pending.clears } : {};
+      if (row && !ended) selectRow(row, true, waited);
+      else if (ended || now() - pending.at >= 6000) { stopStart(); status("nativeNoChange"); }
+      return;
+    }
+    const url = watchURL(location.href), list = url?.searchParams.get("list"), opened = url?.searchParams.get("v") === pending.id;
+    // YouTube opening another song ends the start.
+    if (url && !opened) { stopStart(); return; }
+    // Native rejects the waited selection if Clear or Reset came after the tap.
+    const waited = Number.isSafeInteger(pending.clears) ? { clearRequestsAtTap: pending.clears } : {};
+    const row = !list || list.startsWith("RD") ? startRow(pending.id) : null;
+    if (row) { selectRow(row, true, waited); return; }
+    const elapsed = now() - pending.at, moved = location.href !== pending.href;
+    // Off the song's page, only the player itself shows that YouTube took the tap.
+    const playing = opened || (moved && radioIdentity(queueItems(playerQueue())[0])?.id === pending.id);
+    if (!autoplayOff() && elapsed < 6000 && (elapsed < 2000 || moved)) return;
+    // Left for another page without playing the song: the tap no longer stands.
+    if (moved && !playing) { stopStart(); return; }
+    // Without the site's queue, keep the original single-song selection.
+    if (pending.row.isConnected) selectRow(pending.row, false, waited, opened ? pending.id : null); else { stopStart(); status("unreadable"); }
   }
 
   function collectionRows(target) {
@@ -723,7 +990,15 @@
   function command(value, position) {
     if (!snapshot?.synchronized && !["play", "pause"].includes(value)) { status("choose"); return false; }
     if (value === "seek" && lastSeekAt !== null && now() - lastSeekAt < 800) return true;
-    const sent = submit({ type: "command", command: value, ...(position === undefined ? {} : { position }) });
+    const ids = value === "next" && snapshot?.sourceID ? deliveredIDs.get(snapshot.sourceBatch) : null;
+    const atEnd = ids?.length && snapshot.sourceOffset === ids.length - 1 && ids.at(-1) === snapshot.sourceID ? { current: snapshot.sourceID,
+      batch: snapshot.sourceBatch, offset: snapshot.sourceOffset, clears: clearRequests, choices, href: location.href } : null;
+    if (atEnd) {
+      // The list Music's song belongs to: All, Discover and the other filters share one address.
+      const { items, at } = currentQueueRow(atEnd);
+      atEnd.refinement = at >= 0 ? radioIdentity(items[at])?.refinement ?? null : null;
+    }
+    const sent = submit({ type: "command", command: value, ...(position === undefined ? {} : { position }) }, undefined, atEnd ? { atEnd } : {});
     if (sent && value === "seek") lastSeekAt = now();
     return sent;
   }
@@ -757,6 +1032,8 @@
     const target = eventTarget(event);
     const transport = pathControl(event);
     if (!target) return;
+    // A filter chip replaces Up next with another list: an older Next must not follow into it.
+    if (target.closest("ytmusic-chip-cloud-chip-renderer")) choices++;
     if (target.closest('input,textarea,[contenteditable="true"],[role="combobox"]')) {
       return;
     }
@@ -768,7 +1045,7 @@
         const url = watchURL(link);
         if (url && !url.username && !url.password && url.searchParams.getAll("v").length === 1 &&
             url.searchParams.getAll("list").length === 1 && /^RD[\w-]{1,254}$/.test(url.searchParams.get("list"))) {
-          status("mixOpened"); location.assign(url.href);
+          choices++; status("mixOpened"); location.assign(url.href);
         } else status("unsupported");
         return;
       }
@@ -780,7 +1057,7 @@
       if (!url?.searchParams.get("list")?.startsWith("RD") || url.searchParams.get("v") !== snapshot.sourceID) {
         status("unsupported"); return;
       }
-      status("mixOpened"); location.assign(url.href);
+      choices++; status("mixOpened"); location.assign(url.href);
       return;
     }
     const bar = transport.root;
@@ -832,15 +1109,31 @@
     if (row && play && !row.matches("ytmusic-player-queue-item") && !row.querySelector('a[href*="watch"]')) {
       stop(event);
       const collectionLink = row.querySelector('a[href^="playlist?"],a[href^="browse/"]');
+      stopStart();
+      choices++;
       if (collectionLink) { collectionLink.click(); status("openCollection"); } else status("empty");
       return;
     }
-    if (row && (watch || play)) {
+    const radioBody = row?.matches("ytmusic-player-queue-item") && !anchor && !play &&
+      !target.closest('button,[role="button"],.ytmusic-reorder-handle,[draggable="true"]') && radioIdentity(row)?.id;
+    if (row && (watch || play || radioBody)) {
+      if (play && snapshot?.synchronized && snapshot.sourceID && capturedRows.get(snapshot.sourceBatch)?.[snapshot.sourceOffset]?.id === snapshot.sourceID &&
+          radioIdentity(row)?.id === snapshot.sourceID) {
+        if (rowsDirty || highlightedID !== snapshot.sourceID) highlightRows();
+        if (row.getAttribute("aria-current") === "true") {
+          stop(event); command(displayedState() === "playing" ? "pause" : "play"); return;
+        }
+      }
+      if (radioBody) row.querySelector("ytmusic-play-button-renderer")?.focus?.({ preventScroll: true });
+      choices++;
+      const start = singleStart(row);
+      if (start) { awaitStart(row, start); return; }
       stop(event); selectRow(row); return;
     }
     if (play?.closest("ytmusic-responsive-header-renderer,ytmusic-detail-header-renderer") ||
       target.closest("ytmusic-responsive-header-renderer button,ytmusic-detail-header-renderer button")?.getAttribute("aria-label")?.startsWith("Play")) {
       stop(event);
+      choices++;
       const rows = collectionRows(target);
       if (rows.length) selectRow(rows[0]); else status("empty");
       return;
@@ -1065,6 +1358,87 @@
     }
   }
 
+  // While the expanded player is open, YouTube hides the page bar's transport beneath it.
+  const coveredBar = root => root.matches('ytmusic-player-bar[slot="player-bar"][player-page-open]') &&
+    [...document.querySelectorAll("ytmusic-player-page")].some(visible);
+
+  // The open queue panel leaves transport to the page's nested bar, which is checked as its own root.
+  // While a new song opens, the panel can still show the previous queue.
+  function panelWithBar(root) {
+    if (!root.matches("ytmusic-player-page,ytmusic-player")) return false;
+    const page = root.closest("ytmusic-player-page");
+    // Some layouts use a nested miniplayer instead of the top bar while Up next is open.
+    const bar = page?.querySelector("ytmusic-player-bar#top-player-bar") ||
+      [...(page?.querySelectorAll(MINI_ROOT) || [])].find(visible);
+    return visible(bar) && playerNodes(bar, PLAY).some(visible);
+  }
+
+  function paintRadioOverlay(row, playing) {
+    const play = row.querySelector("ytmusic-play-button-renderer");
+    setAttribute(play, "aria-label", `${playing ? "Pause" : "Play"} ${text(row.querySelector(".song-title"))}`);
+    setAttribute(play?.querySelector(".icon path"), "d", playIcon(playing, false));
+  }
+
+  function highlightRows() {
+    const groups = new Map();
+    currentRadioRow = null;
+    queueRoots = [...document.querySelectorAll(QUEUE)];
+    for (const row of document.querySelectorAll(PLAYER_ROW)) {
+      if (row.matches("ytmusic-player-queue-item") && counterpart(row)) continue;
+      count("rowsScanned");
+      const scope = row.closest(QUEUE) || row.closest(SHELF) || row.parentElement;
+      if (!groups.has(scope)) groups.set(scope, []);
+      groups.get(scope).push(row);
+    }
+    for (const rows of groups.values()) {
+      const previous = rows.find(row => row.getAttribute("aria-current") === "true");
+      const ids = snapshot.sourceID ? rows.map(rowID) : [];
+      const matches = snapshot.sourceID ? rows.filter((_, index) => ids[index] === snapshot.sourceID) : [];
+      const batch = capturedRows.get(snapshot.sourceBatch);
+      const captured = batch?.[snapshot.sourceOffset];
+      let current;
+      if (captured && matches.length > 1) {
+        const live = rows.indexOf(captured.row);
+        const alignment = (index, item) => index + item.index - captured.index;
+        if (live >= 0 && batch.every(item => rows[alignment(live, item)] === item.row &&
+            ids[alignment(live, item)] === item.id)) current = rows[live];
+        else {
+          // A recycled node or index can now represent a different copy of this song.
+          const aligned = [];
+          for (let i = 0; i < ids.length && aligned.length < 2; i++) {
+            if (ids[i] === snapshot.sourceID && batch.every(item => ids[alignment(i, item)] === item.id)) aligned.push(rows[i]);
+          }
+          if (aligned.length === 1) current = aligned[0];
+        }
+      }
+      if (!current && (matches.length === 1 || !captured)) current = matches.find(row => row === previous) || matches[0];
+      for (const row of rows) {
+        if (row === current) setAttribute(row, "aria-current", "true");
+        else if (row.getAttribute("aria-current") === "true") row.removeAttribute("aria-current");
+        if (row.matches("ytmusic-player-queue-item") && (current || row === previous || (captured && matches.length > 1))) {
+          if (row === current) setAttribute(row, "selected", "");
+          else if (row.getAttribute("selected") !== null) row.removeAttribute("selected");
+        }
+        if (current && captured && snapshot.synchronized && row.matches("ytmusic-player-queue-item") && radioIdentity(row)?.id) {
+          if (row === current) currentRadioRow = row;
+          paintRadioOverlay(row, row === current && displayedState() === "playing");
+        }
+      }
+      if (current && previous && previous !== current && visible(previous) && visible(current)) {
+        const rect = previous.getBoundingClientRect();
+        if (rect.bottom > 0 && rect.top < window.innerHeight && rect.right > 0 && rect.left < window.innerWidth) {
+          const x = (Math.max(0, rect.left) + Math.min(window.innerWidth, rect.right)) / 2;
+          const y = (Math.max(0, rect.top) + Math.min(window.innerHeight, rect.bottom)) / 2;
+          if (!document.elementFromPoint || document.elementFromPoint(x, y)?.closest(PLAYER_ROW) === previous) {
+            current.scrollIntoView?.({ block: "nearest" });
+          }
+        }
+      }
+    }
+    highlightedID = snapshot.sourceID;
+    rowsDirty = false;
+  }
+
   function render() {
     renderPending = false;
     const started = diagnosticsEnabled ? now() : null;
@@ -1072,7 +1446,7 @@
     const rowsBefore = metrics.rowsScanned || 0;
     try {
       if (!rootsDirty && roots.some(root => !progressViews.get(root)?.valid())) rootsDirty = true;
-      progressOnly = !!snapshot && !rootsDirty && !metadataDirty && !controlsDirty && highlightedID === snapshot.sourceID;
+      progressOnly = !!snapshot && !rowsDirty && !rootsDirty && !metadataDirty && !controlsDirty && highlightedID === snapshot.sourceID;
       if (started !== null && renderQueuedAt !== null) maximum("renderQueueMaxMs", started - renderQueuedAt);
       renderQueuedAt = null;
       if (!snapshot) return;
@@ -1084,13 +1458,17 @@
         for (const root of roots) progressViews.set(root, cacheProgress(root));
         rootsDirty = false; metadataDirty = true; controlsDirty = true;
       }
-      if (!roots.length) { status("adapterChanged"); captureTimingFrame(); return; }
+
       observer.disconnect();
       try {
+        if (rowsDirty || highlightedID !== snapshot.sourceID) highlightRows();
+        else if (controlsDirty && currentRadioRow) paintRadioOverlay(currentRadioRow, snapshot.synchronized && displayedState() === "playing");
+        if (!roots.length) { status("adapterChanged"); captureTimingFrame(); return; }
         if (!document.getElementById("multimusic-player-style")) {
           const style = document.createElement("style");
           style.id = "multimusic-player-style";
           style.textContent = `
+          ${ROW.split(",").map(tag => tag.trim() + '[aria-current="true"]').join(",")} { box-shadow: inset 3px 0 currentColor; }
           ytmusic-player-bar[slot="player-bar"] { display:flex!important; visibility:visible!important; transform:none!important; }
           ytmusic-player-bar #progress-bar, ytmusic-player-page #progress-bar, ytmusic-player-page .ytp-progress-bar { touch-action:none; }
         `;
@@ -1106,17 +1484,9 @@
         }
         for (const root of roots) {
           paintRoot(root);
-          if (metadataDirty && visible(root) && !artworkOnly(root) && (!metadataNodes(root, `.title,.ytp-title-text,${MINI_TITLE}`).some(node => visible(node) && text(node) === (snapshot.title || "Choose a song")) ||
-            !playerNodes(root, PLAY).some(visible))) status("adapterChanged");
-        }
-        if (highlightedID !== snapshot.sourceID) {
-          for (const row of document.querySelectorAll(ROW)) {
-            count("rowsScanned");
-            const id = watchURL(row.querySelector('.title a[href*="watch"]') || row.querySelector('a[href*="watch"]'))?.searchParams.get("v");
-            if (id === snapshot.sourceID) setAttribute(row, "aria-current", "true");
-            else if (row.getAttribute("aria-current") === "true") row.removeAttribute("aria-current");
-          }
-          highlightedID = snapshot.sourceID;
+          // While YouTube opens a tapped song its bars redraw; the selection repaints and checks them again.
+          if (metadataDirty && !pendingStart && visible(root) && !artworkOnly(root) && (!metadataNodes(root, `.title,.ytp-title-text,${MINI_TITLE}`).some(node => visible(node) && text(node) === (snapshot.title || "Choose a song")) ||
+            !playerNodes(root, PLAY).some(visible)) && !panelWithBar(root) && !coveredBar(root)) status("adapterChanged");
         }
         metadataDirty = false; controlsDirty = false;
       } finally { observePlayer(); }
@@ -1155,20 +1525,29 @@
   function applySnapshot(value) {
     if (!validSnapshot(value)) return { accepted: false };
     if (value.revision !== undefined && (!Number.isSafeInteger(value.revision) || value.revision < (snapshot?.revision || 0))) return { accepted: false };
+    rowsDirty ||= value.sourceBatch !== snapshot?.sourceBatch || value.sourceOffset !== snapshot?.sourceOffset;
     metadataDirty ||= !snapshot || ["sourceID", "title", "artist"].some(key => snapshot[key] !== value[key]);
     controlsDirty ||= !snapshot || ["state", "synchronized"].some(key => snapshot[key] !== value[key]);
     if (toggleParity === null || value.sourceID !== snapshot?.sourceID ||
         ![...requests.values()].some(({ payload }) => ["play", "pause"].includes(payload.command))) toggleParity = value.state === "playing";
     snapshot = value;
+    // Clear and Reset end a song that is still waiting for YouTube's queue.
+    if (Number.isSafeInteger(value.clearRequests)) {
+      if (pendingStart && value.clearRequests !== pendingStart.clears) stopStart();
+      clearRequests = value.clearRequests;
+    }
+    batches.offer(value);
     setDiagnostics(value.diagnosticsEnabled === true);
     scheduleRender();
     return { accepted: true, deliveryId: value.deliveryId ?? null };
   }
 
   window.Multimusic = Object.freeze({
+    confirmSelection: batches.confirmSelection,
+    browsedAlbum,
     activate: measure((value, initialSnapshot) => {
       if (typeof value !== "string" || value.length > 100) return false;
-      if (token !== value) { requests.clear(); commandTimings.clear(); latestTiming = null; timingDropped = 0; toggleParity = null; snapshot = null; highlightedID = null; lastPaintedDelivery = null; rootsDirty = true; metadataDirty = true; controlsDirty = true; }
+      if (token !== value) { stopStart(); batches.clear(); capturedRows.clear(); rowsDirty = true; requests.clear(); commandTimings.clear(); latestTiming = null; timingDropped = 0; toggleParity = null; snapshot = null; highlightedID = null; lastPaintedDelivery = null; rootsDirty = true; metadataDirty = true; controlsDirty = true; }
       token = value; sequence = 0; lastStatus = null;
       applySnapshot(initialSnapshot);
       status("ready");
@@ -1191,18 +1570,23 @@
       for (const timing of commandTimings.values()) if (!timing.ready) settleTiming(timing, 5);
   }), true);
   window.addEventListener("pagehide", measure(() => {
-    clearDrag(); clearCollapse(); touch = null; lastHandledTouch = null; lastSeekAt = null; setDiagnostics(false); token = null; requests.clear();
+    clearDrag(); clearCollapse(); stopStart(); touch = null; lastHandledTouch = null; lastSeekAt = null; setDiagnostics(false); token = null; requests.clear();
     if (requestTimer !== null) clearInterval(requestTimer); requestTimer = null;
   }));
   window.addEventListener("resize", measure(() => { rootsDirty = true; scheduleRender(); }));
   function observePlayer() {
-    observer.observe(document, { childList: true, subtree: true });
+    observer.observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ["href"] });
     for (const root of roots) observer.observe(root, { attributes: true, attributeFilter: ["hidden", "inert"] });
+    for (const queue of queueRoots) observer.observe(queue, { subtree: true, childList: true, attributes: true, attributeFilter: ["selected", "href", "src"] });
     for (const label of metadataLabels) observer.observe(label, { attributes: true, attributeFilter: ["is-empty"] });
     for (const image of artwork) observer.observe(image, { attributes: true, attributeFilter: image.matches("video") ? ["poster"] : ["src", "srcset", "hidden"] });
   }
   const observer = new MutationObserver(measure(records => {
     count("observerCallbacks"); count("mutations", records.length);
+    rowsDirty ||= records.some(record => record.target?.closest?.(QUEUE) ||
+      (record.attributeName === "href" && record.target?.closest?.(PLAYER_ROW)) ||
+      [...record.addedNodes || []].some(node => node instanceof Element &&
+        (node.matches(PLAYER_ROW) || node.closest(PLAYER_ROW) || node.querySelector(PLAYER_ROW))));
     const changed = records.some(record => {
       const target = record.target instanceof Element ? record.target : record.target?.parentElement;
       if (target?.matches(ARTWORK) && !target.closest(PLAYER_ROW)) return true;
@@ -1212,7 +1596,8 @@
         ((node.matches(ARTWORK) && !node.closest(PLAYER_ROW)) || node.querySelector(ARTWORK) || node.matches(PAINT_ROOT) || node.querySelector(PAINT_ROOT) ||
           (node.closest(PAINT_ROOT) && !node.closest(PLAYER_ROW) && (node.matches(CONTROLS) || node.querySelector(CONTROLS)))));
     });
-    if (changed) { rootsDirty = true; scheduleRender(); }
+    if (changed) rootsDirty = true;
+    if (changed || rowsDirty) scheduleRender();
   }));
   observePlayer();
 })();

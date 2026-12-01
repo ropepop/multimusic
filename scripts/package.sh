@@ -41,6 +41,7 @@ ditto --norsrc --noextattr "$derived/Build/Products/Release-iphoneos/$product.ap
 test -x "$stage/Payload/$product.app/$product"
 test -s "$stage/Payload/$product.app/$adapter.js"
 plutil -lint "$stage/Payload/$product.app/Info.plist"
+cmp Multimusic/Resources/Continuation.js "$stage/Payload/$product.app/Continuation.js"
 cmp "Multimusic/Resources/$adapter.js" "$stage/Payload/$product.app/$adapter.js"
 (
   cd "$stage"

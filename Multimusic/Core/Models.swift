@@ -25,6 +25,10 @@ public enum PlaybackCommand: Equatable, Sendable {
 
 public struct PlaybackSnapshot: Codable, Equatable, Sendable {
     public var sourceID: String?
+    public var sourceBatch: String?
+    public var sourceOffset: Int?
+    public var continueAfter: String?
+    public var continuationBatch: String?
     public var title: String
     public var artist: String
     public var duration: Double
@@ -160,6 +164,8 @@ public enum CatalogQueryLadder {
         var terms: [String] = []
         if !title.isEmpty, let artist, !artist.isEmpty {
             terms.append("\(title) \(artist)")
+            // A collaboration the artist field does not credit is found through the featured artist's catalogue.
+            if uncreditedFeature(source) != nil { return terms }
         }
         if !title.isEmpty { terms.append(title) }
         return deduplicate(terms)
@@ -182,6 +188,21 @@ public enum CatalogQueryLadder {
             }
         }
         return deduplicate(terms)
+    }
+
+    /// Artist terms for a song. A featured artist the source does not credit comes last: iTunes Search
+    /// can omit a collaboration entirely ("365 featuring shygirl"), and the headline artist's 200-song
+    /// list can stop before it, while the featured artist's own list holds it.
+    public static func artistSearchTerms(for source: SourceTrack) -> [String] {
+        var terms = artistSearchTerms(source.artist)
+        if !terms.isEmpty, let featured = uncreditedFeature(source) { terms.append(featured) }
+        return deduplicate(terms)
+    }
+
+    /// The first featured artist a title names that the source's artist field does not credit.
+    static func uncreditedFeature(_ source: SourceTrack) -> String? {
+        let credited = RecordingMatcher.normalized(source.artist)
+        return RecordingMatcher.featuredNames(source.title).first { !credited.contains(RecordingMatcher.normalized($0)) }
     }
 
     /// Whether a failed assessment is a recall miss worth widening, or a
@@ -308,6 +329,19 @@ public enum ITunesCatalog {
         guard albums.count == 1, let album = albums.first else { return nil }
         return CatalogAlbum(id: album.id, title: album.title, artist: album.artist,
                             tracks: results.compactMap(\.track).filter { $0.collectionID == album.id })
+    }
+
+    /// Keep tolerant parsing for the current request, but only reuse complete, recognizable catalog packets.
+    static func canReuseResponse(_ data: Data) -> Bool {
+        struct Packet: Decodable {
+            let resultCount: Int
+            let results: [Result]
+            let error: String?
+            let errorMessage: String?
+        }
+        guard let packet = try? JSONDecoder().decode(Packet.self, from: data),
+              packet.error == nil, packet.errorMessage == nil, packet.resultCount == packet.results.count else { return false }
+        return packet.results.allSatisfy { $0.track != nil || $0.artistID != nil || $0.album != nil }
     }
 
     private struct AlbumMetadata {

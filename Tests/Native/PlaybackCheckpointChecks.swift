@@ -16,6 +16,44 @@ struct PlaybackCheckpointChecks {
         checkpoint.observedAt = now
         assert(checkpoint.isValid)
         assert(checkpoint.occurrence(catalogID: "42", nativeIndex: 1) == 1)
+        var playlist = checkpoint
+        let rows = (0..<6).map { SourceTrack(id: String(format: "%011d", $0), title: "Row", artist: "Artist") }
+        playlist.context = SourceContext(kind: .playlist, collectionID: "PL1", selectedSourceID: rows[0].id)
+        playlist.sources = rows + [rows[0]]
+        playlist.retryOf = [6: 0]
+        playlist.skipReasons = [0: .noResults, 5: .noResults]
+        playlist.entries = [1, 2, 3, 4, 6].map { PlaybackOccurrence(sourceOrdinal: $0, source: playlist.sources[$0], match: match) }
+        playlist.processedCount = 7
+        playlist.submittedCount = 5
+        assert(playlist.isValid)
+        assert(playlist.continuationAnchor(at: 0) == nil)
+        assert(playlist.continuationAnchor(at: 1) == rows[5].id, "the last base row anchors the page, even if skipped")
+        assert(playlist.continuationAnchor(at: 5) == nil)
+        var incomplete = playlist
+        incomplete.resolutionComplete = false
+        assert(incomplete.continuationAnchor(at: 4) == nil)
+        incomplete = playlist
+        incomplete.submittedCount -= 1
+        assert(incomplete.continuationAnchor(at: 3) == nil)
+        for kind in [SourceContext.Kind.home, .search, .unknown] {
+            incomplete = playlist
+            incomplete.context = SourceContext(kind: kind, selectedSourceID: rows[0].id)
+            assert(incomplete.continuationAnchor(at: 4) == nil)
+        }
+        func reading(_ id: String?, _ index: Int, _ position: Double, _ state: Int) -> PlaybackNativeObservation {
+            PlaybackNativeObservation(catalogID: id, nativeIndex: index, position: position, duration: 100,
+                rawState: state, itemPresent: id != nil)
+        }
+        assert(playlist.acceptsContinuationReading(reading("42", 4, 70, 1), skipping: true))
+        assert(!playlist.acceptsContinuationReading(reading("42", 4, 70, 1), skipping: false))
+        assert(!playlist.acceptsContinuationReading(reading("42", 3, 70, 1), skipping: true))
+        playlist.terminal = .completed
+        assert(playlist.continuationAnchor(at: 5) == rows[5].id)
+        assert(playlist.acceptsContinuationReading(reading("42", 0, 0, 2), skipping: false))
+        assert(playlist.acceptsContinuationReading(reading(nil, -1, 0, 0), skipping: false))
+        assert(!playlist.acceptsContinuationReading(reading(nil, -1, 0, 1), skipping: false))
+        assert(!playlist.acceptsContinuationReading(reading("foreign", 0, 0, 2), skipping: false))
+        assert(!playlist.acceptsContinuationReading(reading("42", 0, 5, 1), skipping: false))
         // A seek drag belongs to an occurrence, even when both songs have the same source/catalog ID.
         let ownershipFence = UUID()
         let firstSeek = checkpoint.seekTarget(catalogID: "42", nativeIndex: 0, ownershipFence: ownershipFence)

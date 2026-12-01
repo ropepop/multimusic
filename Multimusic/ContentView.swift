@@ -31,10 +31,15 @@ struct ContentView: View {
             MusicWebsiteWebView(
                 snapshot: music.snapshot,
                 diagnosticsEnabled: diagnostics.isEnabled,
+                clearRequests: music.clearRequests,
                 navigationRequest: webNavigation,
-                onSelection: { tracks, context, commandID in
-                    await music.select(tracks, context: context, commandID: commandID)
+                browsingVisible: scenePhase == .active && !showingSetup,
+                onAlbumVisit: music.browseAlbum,
+                onLeaveAlbum: { music.browseWarmup.cancel(visit: $0) },
+                onSelection: { tracks, context, commandID, admission in
+                    await music.selectFromPage(tracks, context: context, commandID: commandID, admission: admission)
                 },
+                onContinuation: music.offerContinuation,
                 onCommand: { command, commandID in
                     await music.command(command, commandID: commandID)
                 },
@@ -90,7 +95,7 @@ struct ContentView: View {
                         Text(music.queueStatus).font(.subheadline).textSelection(.enabled)
                         Button("Restore saved queue") { Task { _ = await music.restoreSavedQueue() } }
                             .disabled(!music.canRestore)
-                        Button("Clear queue", role: .destructive) { Task { _ = await music.clearQueue() } }
+                        Button("Clear queue", role: .destructive) { Task { _ = await music.requestClear() } }
                         Text("Your prepared queue is saved automatically. Restore resumes its remaining songs. Choosing a new song or album replaces Music’s queue.")
                             .font(.caption).foregroundStyle(.secondary)
                     }
@@ -153,6 +158,7 @@ private struct SessionStrip: View {
     @State private var showingSkipped = false
     @State private var confirmingClear = false
     @State private var confirmingReset = false
+    @State private var resetRequest: UUID?
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
@@ -168,10 +174,12 @@ private struct SessionStrip: View {
         .accessibilityElement(children: .contain)
         .sheet(isPresented: $showingSkipped) { SkippedSheet(music: music) }
         .confirmationDialog("Clear the saved queue and stop Music?", isPresented: $confirmingClear, titleVisibility: .visible) {
-            Button("Clear queue", role: .destructive) { Task { _ = await music.clearQueue() } }
+            Button("Clear queue", role: .destructive) { Task { _ = await music.requestClear() } }
         }
         .confirmationDialog("Reset the unconfirmed request and clear Music’s queue?", isPresented: $confirmingReset, titleVisibility: .visible) {
-            Button("Reset Music", role: .destructive) { Task { _ = await music.clearQueue() } }
+            Button("Reset Music", role: .destructive) {
+                if let resetRequest { Task { _ = await music.requestClear(resetting: resetRequest) } }
+            }
         }
         .onChange(of: music.footer) { _, value in
             if value.announce { UIAccessibility.post(notification: .announcement, argument: value.accessibilityText) }
@@ -206,9 +214,12 @@ private struct SessionStrip: View {
                     switch action {
                     case .retry: Task { await music.retryMatching() }
                     case .connect: Task { await music.authorize() }
+                    case .nextBatch: Task { if music.canPlayContinuation { _ = await music.command(.play) } }
                     case .restore, .replay: Task { _ = await music.restoreSavedQueue() }
                     case .details: showSetup()
-                    case .reset: confirmingReset = true
+                    case .reset:
+                        resetRequest = music.resetRequestID
+                        confirmingReset = resetRequest != nil
                     }
                 }
                 .frame(minHeight: 44)
@@ -287,7 +298,7 @@ private struct NativePlaybackControls: View {
             ? music.intendedPlaying : music.snapshot.state == "playing")
     }
     private var canToggle: Bool {
-        enabled || music.canPausePreparation || (AppConfiguration.current.playbackEnabled && music.authorized &&
+        enabled || music.canPlayContinuation || music.canPausePreparation || (AppConfiguration.current.playbackEnabled && music.authorized &&
             (music.preparing || toggleIntent != nil))
     }
     private var duration: Double { max(0, music.snapshot.duration) }

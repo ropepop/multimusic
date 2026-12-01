@@ -1,0 +1,213 @@
+{
+  "url": "https://music.youtube.com/watch?v=8isxXZY2O_Q&list=RDAMVM8isxXZY2O_Q",
+  "rows": [
+    {
+      "tag": "ytmusic-player-queue-item",
+      "selected": true,
+      "title": "Residue",
+      "byline": "A. G. Cook",
+      "duration": "3:29",
+      "hrefs": [],
+      "image": "https://yt3.googleusercontent.com/kpB0UT3sZ5dE_wPr9VmOAz66QThCP-Nqz57WIwQIkbsxOqno2k9iw7fqiBdWu3EgCML2uyBJ1xQIYHY=w120-h120-l90-rj",
+      "data": {
+        "videoId": "8isxXZY2O_Q",
+        "navigationEndpoint": {
+          "watchEndpoint": {
+            "videoId": "8isxXZY2O_Q",
+            "playlistId": "RDAMVM8isxXZY2O_Q"
+          }
+        },
+        "title": {
+          "runs": [
+            {
+              "text": "Residue"
+            }
+          ]
+        },
+        "shortBylineText": {
+          "runs": [
+            {
+              "text": "A. G. Cook"
+            }
+          ]
+        },
+        "lengthText": {
+          "runs": [
+            {
+              "text": "3:29"
+            }
+          ]
+        }
+      },
+      "overlay": {
+        "tag": "ytmusic-play-button-renderer",
+        "playNavigationEndpoint": {
+          "watchEndpoint": {
+            "videoId": "8isxXZY2O_Q",
+            "playlistId": "RDAMVM8isxXZY2O_Q"
+          }
+        }
+      }
+    },
+    {
+      "tag": "ytmusic-player-queue-item",
+      "selected": false,
+      "title": "Dread",
+      "byline": "A. G. Cook",
+      "duration": "5:50",
+      "hrefs": [],
+      "image": "https://yt3.googleusercontent.com/QQV8rAv5t0yPJX_kX8NLiDe2KwZHrhzqyksIRi4i6iKCeU6femiHf4P-QIm8JyVpf51o8mepkdIroIM=w120-h120-l90-rj",
+      "data": {
+        "videoId": "3AtyOERupJc",
+        "navigationEndpoint": {
+          "watchEndpoint": {
+            "videoId": "3AtyOERupJc",
+            "playlistId": "RDAMVM8isxXZY2O_Q"
+          }
+        },
+        "title": {
+          "runs": [
+            {
+              "text": "Dread"
+            }
+          ]
+        },
+        "shortBylineText": {
+          "runs": [
+            {
+              "text": "A. G. Cook"
+            }
+          ]
+        },
+        "lengthText": {
+          "runs": [
+            {
+              "text": "5:50"
+            }
+          ]
+        }
+      },
+      "overlay": {
+        "tag": "ytmusic-play-button-renderer",
+        "playNavigationEndpoint": {
+          "watchEndpoint": {
+            "videoId": "3AtyOERupJc",
+            "playlistId": "RDAMVM8isxXZY2O_Q"
+          }
+        }
+      }
+    },
+    {
+      "tag": "ytmusic-player-queue-item",
+      "selected": false,
+      "title": "Lurk",
+      "byline": "Oklou & Casey MQ",
+      "duration": "2:34",
+      "hrefs": [],
+      "image": "https://yt3.googleusercontent.com/45tHOs97YzpoyFA4Rr__5Ccv2icA9rxKrF9dRjDBXpDlzXbN3IMo19rW8XuE2E8Hn4g337-OnjGvxJG-=w120-h120-l90-rj",
+      "data": {
+        "videoId": "-mEXMw1armA",
+        "navigationEndpoint": {
+          "watchEndpoint": {
+            "videoId": "-mEXMw1armA",
+            "playlistId": "RDAMVM8isxXZY2O_Q"
+          }
+        },
+        "title": {
+          "runs": [
+            {
+              "text": "Lurk"
+            }
+          ]
+        },
+        "shortBylineText": {
+          "runs": [
+            {
+              "text": "Oklou"
+            },
+            {
+              "text": " & "
+            },
+            {
+              "text": "Casey MQ"
+            }
+          ]
+        },
+        "lengthText": {
+          "runs": [
+            {
+              "text": "2:34"
+            }
+          ]
+        }
+      },
+      "overlay": {
+        "tag": "ytmusic-play-button-renderer",
+        "playNavigationEndpoint": {
+          "watchEndpoint": {
+            "videoId": "-mEXMw1armA",
+            "playlistId": "RDAMVM8isxXZY2O_Q"
+          }
+        }
+      }
+    },
+    {
+      "tag": "ytmusic-player-queue-item",
+      "selected": false,
+      "title": "Acid Factory",
+      "byline": "Troublemakers",
+      "duration": "5:44",
+      "hrefs": [],
+      "image": "https://yt3.googleusercontent.com/GzddGTD83I0SPEnIftlu6TquaoUzBlOWhX9Ucd8gafI3SLQMpWwh1eTQzF8TdAUYdPiaNFXah0RDKb_9MA=w120-h120-l90-rj",
+      "data": {
+        "videoId": "dYGxsDUe_qc",
+        "navigationEndpoint": {
+          "watchEndpoint": {
+            "videoId": "dYGxsDUe_qc",
+            "playlistId": "RDAMVM8isxXZY2O_Q"
+          }
+        },
+        "title": {
+          "runs": [
+            {
+              "text": "Acid Factory"
+            }
+          ]
+        },
+        "shortBylineText": {
+          "runs": [
+            {
+              "text": "Troublemakers"
+            }
+          ]
+        },
+        "lengthText": {
+          "runs": [
+            {
+              "text": "5:44"
+            }
+          ]
+        }
+      },
+      "overlay": {
+        "tag": "ytmusic-play-button-renderer",
+        "playNavigationEndpoint": {
+          "watchEndpoint": {
+            "videoId": "dYGxsDUe_qc",
+            "playlistId": "RDAMVM8isxXZY2O_Q"
+          }
+        }
+      }
+    }
+  ],
+  "chips": [
+    {
+      "title": "All",
+      "list": "RDAMVM8isxXZY2O_Q"
+    },
+    {
+      "title": "Discover",
+      "list": "RDATiXv8isxXZY2O_Q"
+    }
+  ]
+}

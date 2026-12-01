@@ -4,7 +4,8 @@ import { test } from "node:test";
 import vm from "node:vm";
 import { fixture, element } from "./dom-fixture.mjs";
 
-const script = readFileSync(new URL("../../Multimusic/Resources/Spotify.js", import.meta.url), "utf8");
+const script = readFileSync(new URL("../../Multimusic/Resources/Continuation.js", import.meta.url), "utf8") + "\n" +
+  readFileSync(new URL("../../Multimusic/Resources/Spotify.js", import.meta.url), "utf8");
 
 test("Spotify browsing gate acknowledges its document without intercepting or changing original controls", () => {
   const env = fixture([], { host: "open.spotify.com" });

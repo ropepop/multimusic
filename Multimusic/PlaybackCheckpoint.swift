@@ -114,6 +114,31 @@ struct PlaybackCheckpoint: Codable, Equatable, Sendable {
     var pendingAppendEnd: Int?
     var legacy = false
 
+    func continuationAnchor(at index: Int) -> String? {
+        let base = sources.count - (retryOf?.count ?? 0)
+        guard let context, [.playlist, .album, .radio, .watch].contains(context.kind),
+              resolutionComplete, pendingAppendEnd == nil, entries.count == submittedCount, submittedCount > 0,
+              terminal != .cleared, sources.indices.contains(base - 1),
+              (nativeOffset...submittedCount).contains(index),
+              index < submittedCount || terminal == .completed,
+              submittedCount - index - 1 <= 3 else { return nil }
+        return sources[base - 1].id
+    }
+
+    func acceptsContinuationReading(_ reading: PlaybackNativeObservation, skipping: Bool) -> Bool {
+        if terminal == .active && skipping {
+            return reading.itemPresent && [1, 2].contains(reading.rawState) && submittedCount > 0 &&
+                occurrence(catalogID: reading.catalogID, nativeIndex: reading.nativeIndex) == submittedCount - 1
+        }
+        return terminal == .completed && isStoppedAtSubmittedEnd(reading)
+    }
+
+    func isStoppedAtSubmittedEnd(_ reading: PlaybackNativeObservation) -> Bool {
+        if !reading.itemPresent { return reading.rawState == 0 }
+        return [0, 2].contains(reading.rawState) &&
+            isSubmittedEndReset(catalogID: reading.catalogID, nativeIndex: reading.nativeIndex, position: reading.position)
+    }
+
     var retryableRoots: [Int] {
         guard (retryOf?.count ?? 0) < 10 else { return [] }
         let retried = Set(retryOf?.values.map { $0 } ?? [])

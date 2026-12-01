@@ -1,0 +1,2444 @@
+{
+ "source": {
+  "page": "/search?q=Angel+Massive+Attack",
+  "container": "ytmusic-search-page",
+  "title": "Angel (feat. Horace Andy)",
+  "href": "watch?v=HLrqNhgdiC0",
+  "artist": "Massive Attack",
+  "artistHref": "channel/UCr1uxon7aFztw_dnrau0TDA"
+ },
+ "url": "https://music.youtube.com/watch?v=HLrqNhgdiC0",
+ "autoplay": "true",
+ "header": "Playing from Angel Mix",
+ "chips": [
+  {
+   "title": "All",
+   "list": "RDAMVMHLrqNhgdiC0",
+   "selected": true
+  },
+  {
+   "title": "Popular",
+   "list": "RDATpYvHLrqNhgdiC0",
+   "selected": false
+  },
+  {
+   "title": "Discover",
+   "list": "RDATiXvHLrqNhgdiC0",
+   "selected": false
+  },
+  {
+   "title": "Deep cuts",
+   "list": "RDATpXvHLrqNhgdiC0",
+   "selected": false
+  },
+  {
+   "title": "Party",
+   "list": "RDATmevHLrqNhgdiC0",
+   "selected": false
+  },
+  {
+   "title": "2010s",
+   "list": "RDATd0XvHLrqNhgdiC0",
+   "selected": false
+  },
+  {
+   "title": "Chill",
+   "list": "RDATmXvHLrqNhgdiC0",
+   "selected": false
+  },
+  {
+   "title": "2000s",
+   "list": "RDATd-vHLrqNhgdiC0",
+   "selected": false
+  },
+  {
+   "title": "1990s",
+   "list": "RDATd_vHLrqNhgdiC0",
+   "selected": false
+  },
+  {
+   "title": "Electronic",
+   "list": "RDATgivHLrqNhgdiC0",
+   "selected": false
+  },
+  {
+   "title": "Reggae",
+   "list": "RDATgCXvHLrqNhgdiC0",
+   "selected": false
+  },
+  {
+   "title": "Focus",
+   "list": "RDATmavHLrqNhgdiC0",
+   "selected": false
+  },
+  {
+   "title": "Instrumental",
+   "list": "RDATnXvHLrqNhgdiC0",
+   "selected": false
+  }
+ ],
+ "rows": [
+  {
+   "section": "contents",
+   "selected": true,
+   "title": "Angel (feat. Horace Andy)",
+   "byline": "Massive Attack",
+   "duration": "6:20",
+   "image": "https://yt3.googleusercontent.com/LkEUtV7e8rXEF8cYVWYWwiqeL5mMiZy4jCbGw8pbmYIrUmQWe-_3sZCinbMHP-031C6RH-B8YbhP3elm=w120-h120-l90-rj",
+   "data": {
+    "videoId": "HLrqNhgdiC0",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "HLrqNhgdiC0"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Angel (feat. Horace Andy)"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Massive Attack"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "6:20"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "HLrqNhgdiC0"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Teardrop (feat. Elizabeth Fraser)",
+   "byline": "Massive Attack",
+   "duration": "5:31",
+   "image": "https://yt3.googleusercontent.com/eIwxQmmZOei9XmijUXzWsD9UIIPqW4xlzIHSyDq4hsB2KvAHC5vBQzg7Q-nnCdxKog3-5EZUyPsvzJkwMA=w120-h120-l90-rj",
+   "data": {
+    "videoId": "Tb0MC0jFv6M",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "Tb0MC0jFv6M",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Teardrop (feat. Elizabeth Fraser)"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Massive Attack"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "5:31"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "Tb0MC0jFv6M",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Bathroom",
+   "byline": "Montell Fish",
+   "duration": "3:28",
+   "image": "https://yt3.googleusercontent.com/fl7L_lm1GjEGjKjvbIUdeG6EIiPhXLMygTC0aCdoXKDm81CdqlTo1vCG1pSR4RACOySxpVwQLxIbIOSD=w120-h120-l90-rj",
+   "data": {
+    "videoId": "H2OGuMLe7RM",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "H2OGuMLe7RM",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Bathroom"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Montell Fish"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "3:28"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "H2OGuMLe7RM",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "hold me in your arms",
+   "byline": "Blood Nose",
+   "duration": "1:21",
+   "image": "https://yt3.googleusercontent.com/4qJueu-D9Qs_q0_fLMk4kenZkF-m_ILBHzEbHqslBTeAMCeloHWfMzWvsW6J3-eMvUAs7-jYy9oSwMI=w120-h120-l90-rj",
+   "data": {
+    "videoId": "hrgcTSibrEc",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "hrgcTSibrEc",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "hold me in your arms"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Blood Nose"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "1:21"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "hrgcTSibrEc",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Glory Box",
+   "byline": "Portishead",
+   "duration": "5:09",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "c417rIku6Iw",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "c417rIku6Iw",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Glory Box"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Portishead"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "5:09"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "c417rIku6Iw",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Black Milk (feat. Elizabeth Fraser)",
+   "byline": "Massive Attack",
+   "duration": "6:22",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "Bf9AgX4Ixs4",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "Bf9AgX4Ixs4",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Black Milk (feat. Elizabeth Fraser)"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Massive Attack"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "6:22"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "Bf9AgX4Ixs4",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Cigarettes out the Window",
+   "byline": "TV Girl",
+   "duration": "3:19",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "7j6C9METNm0",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "7j6C9METNm0",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Cigarettes out the Window"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "TV Girl"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "3:19"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "7j6C9METNm0",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Ringleader",
+   "byline": "Public Memory",
+   "duration": "3:15",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "QhtrOmfPQ-I",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "QhtrOmfPQ-I",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Ringleader"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Public Memory"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "3:15"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "QhtrOmfPQ-I",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Supermassive Black Hole",
+   "byline": "Muse",
+   "duration": "3:33",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "N-_mHedypEU",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "N-_mHedypEU",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Supermassive Black Hole"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Muse"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "3:33"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "N-_mHedypEU",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Dissolved Girl (feat. Sarah Jay Hawley)",
+   "byline": "Massive Attack",
+   "duration": "6:07",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "ABQjT6gDKu0",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "ABQjT6gDKu0",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Dissolved Girl (feat. Sarah Jay Hawley)"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Massive Attack"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "6:07"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "ABQjT6gDKu0",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "The Perfect Girl",
+   "byline": "Mareux",
+   "duration": "3:15",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "W5Sq71VTJ9Q",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "W5Sq71VTJ9Q",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "The Perfect Girl"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Mareux"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "3:15"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "W5Sq71VTJ9Q",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Who Is She ?",
+   "byline": "I Monster",
+   "duration": "3:34",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "4WJoY2aZuVk",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "4WJoY2aZuVk",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Who Is She ?"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "I Monster"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "3:34"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "4WJoY2aZuVk",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Desire",
+   "byline": "Ayparia & Armut",
+   "duration": "4:08",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "RbAH6bu8Dp0",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "RbAH6bu8Dp0",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Desire"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Ayparia"
+      },
+      {
+       "text": " & "
+      },
+      {
+       "text": "Armut"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "4:08"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "RbAH6bu8Dp0",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Group Four",
+   "byline": "Massive Attack",
+   "duration": "8:13",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "9xTR3jgpoNo",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "9xTR3jgpoNo",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Group Four"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Massive Attack"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "8:13"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "9xTR3jgpoNo",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Red Sex",
+   "byline": "Vessel",
+   "duration": "5:38",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "KIjoqpG4B9w",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "KIjoqpG4B9w",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Red Sex"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Vessel"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "5:38"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "KIjoqpG4B9w",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Porcelain",
+   "byline": "Moby",
+   "duration": "4:02",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "Mw3LlFb0rRA",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "Mw3LlFb0rRA",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Porcelain"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Moby"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "4:02"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "Mw3LlFb0rRA",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "you have a way with words",
+   "byline": "iris",
+   "duration": "2:59",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "lwvHPhG0mT8",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "lwvHPhG0mT8",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "you have a way with words"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "iris"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "2:59"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "lwvHPhG0mT8",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Safe From Harm (feat. Shara Nelson)",
+   "byline": "Massive Attack",
+   "duration": "5:19",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "fZxUMid6za8",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "fZxUMid6za8",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Safe From Harm (feat. Shara Nelson)"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Massive Attack"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "5:19"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "fZxUMid6za8",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Vanilla Perfume",
+   "byline": "Sophie Woodhouse",
+   "duration": "1:23",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "5pdB2oeitXI",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "5pdB2oeitXI",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Vanilla Perfume"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Sophie Woodhouse"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "1:23"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "5pdB2oeitXI",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Goodbye [Slow Version] (feat. Lyse)",
+   "byline": "Feder",
+   "duration": "3:06",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "jBX7T2iG8zg",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "jBX7T2iG8zg",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Goodbye [Slow Version] (feat. Lyse)"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Feder"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "3:06"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "jBX7T2iG8zg",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Army Of Me",
+   "byline": "Björk",
+   "duration": "3:55",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "PkakXTo26Sg",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "PkakXTo26Sg",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Army Of Me"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Björk"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "3:55"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "PkakXTo26Sg",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Timeless (Instrumental)",
+   "byline": "Luke Muzzic",
+   "duration": "3:14",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "OF2rhyBsvHc",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "OF2rhyBsvHc",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Timeless (Instrumental)"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Luke Muzzic"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "3:14"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "OF2rhyBsvHc",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Right Here, Right Now",
+   "byline": "Fatboy Slim",
+   "duration": "6:28",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "GZEJmjmgJjQ",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "GZEJmjmgJjQ",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Right Here, Right Now"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Fatboy Slim"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "6:28"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "GZEJmjmgJjQ",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Always Forever",
+   "byline": "Cults",
+   "duration": "3:44",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "TlMgAsAmQKE",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "TlMgAsAmQKE",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Always Forever"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Cults"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "3:44"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "TlMgAsAmQKE",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Acid Rain",
+   "byline": "Lorn",
+   "duration": "2:53",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "IE1VwGKJgm8",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "IE1VwGKJgm8",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Acid Rain"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Lorn"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "2:53"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "IE1VwGKJgm8",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Closer",
+   "byline": "Nine Inch Nails",
+   "duration": "6:14",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "rr7PP34QTt0",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "rr7PP34QTt0",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Closer"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Nine Inch Nails"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "6:14"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "rr7PP34QTt0",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Champagne Coast",
+   "byline": "Blood Orange",
+   "duration": "4:53",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "MuZfJwghp1Y",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "MuZfJwghp1Y",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Champagne Coast"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Blood Orange"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "4:53"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "MuZfJwghp1Y",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "nbsplv - the lost soul down (slowed + reverb)",
+   "byline": "asya",
+   "duration": "4:26",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "baN4mYU6P_k",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "baN4mYU6P_k",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "nbsplv - the lost soul down (slowed + reverb)"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "asya"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "4:26"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "baN4mYU6P_k",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Archive - Again",
+   "byline": "gkymn",
+   "duration": "5:36",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "r7rF2EZ0A_0",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "r7rF2EZ0A_0",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Archive - Again"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "gkymn"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "5:36"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "r7rF2EZ0A_0",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Come Back With The Same Look In Your Eyes",
+   "byline": "John Toso",
+   "duration": "1:06",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "1ii5U-OsqXs",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "1ii5U-OsqXs",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Come Back With The Same Look In Your Eyes"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "John Toso"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "1:06"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "1ii5U-OsqXs",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "VIDEOCLUB - ROI | INSTRUMENTAL ( + paroles | letra) FREE DOWNLOAD IN DESCRIPTION",
+   "byline": "harisgaming",
+   "duration": "3:34",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "-ZQLE3rEvJc",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "-ZQLE3rEvJc",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "VIDEOCLUB - ROI | INSTRUMENTAL ( + paroles | letra) FREE DOWNLOAD IN DESCRIPTION"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "harisgaming"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "3:34"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "-ZQLE3rEvJc",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Rammstein - Sonne [SLOWED] Best Part",
+   "byline": "Tune Town ♡",
+   "duration": "4:26",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "jOIihLzKzoM",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "jOIihLzKzoM",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Rammstein - Sonne [SLOWED] Best Part"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Tune Town ♡"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "4:26"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "jOIihLzKzoM",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Lullaby",
+   "byline": "The Cure",
+   "duration": "4:09",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "xG3suQDLVKs",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "xG3suQDLVKs",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Lullaby"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "The Cure"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "4:09"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "xG3suQDLVKs",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Spit",
+   "byline": "Show Me The Body & Princess Nokia",
+   "duration": "4:01",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "tjzXk-lq2UM",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "tjzXk-lq2UM",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Spit"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Show Me The Body"
+      },
+      {
+       "text": " & "
+      },
+      {
+       "text": "Princess Nokia"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "4:01"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "tjzXk-lq2UM",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "i fall apart,",
+   "byline": "my head is empty & Miranda Rain",
+   "duration": "3:26",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "IUMQImCTNHQ",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "IUMQImCTNHQ",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "i fall apart,"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "my head is empty"
+      },
+      {
+       "text": " & "
+      },
+      {
+       "text": "Miranda Rain"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "3:26"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "IUMQImCTNHQ",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Girl I Love You (feat. Horace Andy)",
+   "byline": "Massive Attack",
+   "duration": "5:27",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "yqoADMiCLmc",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "yqoADMiCLmc",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Girl I Love You (feat. Horace Andy)"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Massive Attack"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "5:27"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "yqoADMiCLmc",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Move",
+   "byline": "Sol Seppy",
+   "duration": "3:26",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "kda63lTbfNM",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "kda63lTbfNM",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Move"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Sol Seppy"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "3:26"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "kda63lTbfNM",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "If I Had A Heart",
+   "byline": "Fever Ray",
+   "duration": "3:49",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "_Qvhc2qnV2M",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "_Qvhc2qnV2M",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "If I Had A Heart"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Fever Ray"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "3:49"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "_Qvhc2qnV2M",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "When I'm Small",
+   "byline": "Phantogram",
+   "duration": "4:10",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "lmfThm_pxcY",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "lmfThm_pxcY",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "When I'm Small"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Phantogram"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "4:10"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "lmfThm_pxcY",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Mezzanine",
+   "byline": "Massive Attack",
+   "duration": "5:57",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "bcsjz0HXGYk",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "bcsjz0HXGYk",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Mezzanine"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Massive Attack"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "5:57"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "bcsjz0HXGYk",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Petals Have Fallen",
+   "byline": "Coby Sey",
+   "duration": "3:01",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "5rnj3hrIXAE",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "5rnj3hrIXAE",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Petals Have Fallen"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Coby Sey"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "3:01"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "5rnj3hrIXAE",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Pastel Ghost - Silhouette tik tok part (slowed + reverb + muffled)",
+   "byline": "antidepressant.",
+   "duration": "2:07",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "A8n9b1Acf3w",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "A8n9b1Acf3w",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Pastel Ghost - Silhouette tik tok part (slowed + reverb + muffled)"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "antidepressant."
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "2:07"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "A8n9b1Acf3w",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Vision",
+   "byline": "Hucci",
+   "duration": "4:30",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "mRvxrFaxmxw",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "mRvxrFaxmxw",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Vision"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Hucci"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "4:30"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "mRvxrFaxmxw",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Risingson",
+   "byline": "Massive Attack",
+   "duration": "4:59",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "rDgacSTLP1s",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "rDgacSTLP1s",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Risingson"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Massive Attack"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "4:59"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "rDgacSTLP1s",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Jack's Smirking Revenge",
+   "byline": "The Dust Brothers",
+   "duration": "3:59",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "ulPs6RSXpCE",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "ulPs6RSXpCE",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Jack's Smirking Revenge"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "The Dust Brothers"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "3:59"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "ulPs6RSXpCE",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Hotel",
+   "byline": "Montell Fish",
+   "duration": "3:18",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "63f4qhGe9Kg",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "63f4qhGe9Kg",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Hotel"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Montell Fish"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "3:18"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "63f4qhGe9Kg",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Fall (feat. copeland)",
+   "byline": "The Bug",
+   "duration": "2:56",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "WMh_mzmq9B0",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "WMh_mzmq9B0",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Fall (feat. copeland)"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "The Bug"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "2:56"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "WMh_mzmq9B0",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Exchange",
+   "byline": "Massive Attack",
+   "duration": "4:12",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "wlc7cikBpg4",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "wlc7cikBpg4",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Exchange"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Massive Attack"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "4:12"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "wlc7cikBpg4",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Lovers Rock",
+   "byline": "TV Girl",
+   "duration": "3:34",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "j_sG_Juncn8",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "j_sG_Juncn8",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Lovers Rock"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "TV Girl"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "3:34"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "j_sG_Juncn8",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Archipelago",
+   "byline": "Quantic",
+   "duration": "3:02",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "qpNBXmULKgI",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "qpNBXmULKgI",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Archipelago"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Quantic"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "3:02"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "qpNBXmULKgI",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    }
+   }
+  },
+  {
+   "section": "automix-contents",
+   "selected": false,
+   "title": "Lost In The Night",
+   "byline": "Dead Man's Bones",
+   "duration": "5:00",
+   "image": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+   "data": {
+    "videoId": "4ocHrRFqbrs",
+    "navigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "4ocHrRFqbrs",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    },
+    "title": {
+     "runs": [
+      {
+       "text": "Lost In The Night"
+      }
+     ]
+    },
+    "shortBylineText": {
+     "runs": [
+      {
+       "text": "Dead Man's Bones"
+      }
+     ]
+    },
+    "lengthText": {
+     "runs": [
+      {
+       "text": "5:00"
+      }
+     ]
+    }
+   },
+   "overlay": {
+    "playNavigationEndpoint": {
+     "watchEndpoint": {
+      "videoId": "4ocHrRFqbrs",
+      "playlistId": "RDAMVMHLrqNhgdiC0"
+     }
+    }
+   }
+  }
+ ]
+}
